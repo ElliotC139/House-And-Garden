@@ -143,6 +143,8 @@ export interface Item {
   h: number; // height
   elev: number; // height of its base above the floor
   color: string; // #rrggbb
+  /** What it's made of (wood, velvet...); defaults to the catalogue's choice. */
+  finish?: string;
   notes?: string;
   updated?: number;
 }

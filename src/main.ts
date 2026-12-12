@@ -1,6 +1,6 @@
 import './style.css';
 import { canford } from './data/canford';
-import { byKey, catalogue, categories, type Category } from './data/catalogue';
+import { byKey, catalogue, categories, SURFACE_LABELS, type Category } from './data/catalogue';
 import { LocalBackend, SharedBackend, Store, newId } from './store';
 import { Viewer, type Floor } from './scene/viewer';
 import type { Item, Layer, ViewMode } from './types';
@@ -372,6 +372,7 @@ const f = {
   elev: $<HTMLInputElement>('#f-elev'),
   color: $<HTMLInputElement>('#f-color'),
   notes: $<HTMLTextAreaElement>('#f-notes'),
+  finish: $<HTMLSelectElement>('#f-finish'),
 };
 const cm = (m: number) => String(Math.round(m * 1000) / 10);
 
@@ -424,6 +425,10 @@ function fillForm() {
   set(f.elev, cm(it.elev));
   set(f.color, it.color);
   set(f.notes, it.notes ?? '');
+  const def0 = byKey.get(it.type)?.surface ?? 'plain';
+  const label0 = SURFACE_LABELS.find(([k]) => k === def0)?.[1];
+  if (document.activeElement !== f.finish) f.finish.innerHTML = `<option value="">${label0 ? `Usual (${label0.toLowerCase()})` : 'Usual'}</option>` + SURFACE_LABELS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('');
+  if (document.activeElement !== f.finish) f.finish.value = it.finish ?? '';
   $('#f-size-alt').textContent = `${feetInches(it.w)} wide × ${feetInches(it.d)} deep × ${feetInches(it.h)} high`;
   for (const el of [...Object.values(f), ...$$('#item-form button')]) (el as HTMLInputElement).disabled = !store.canEdit;
 }
@@ -461,6 +466,7 @@ f.color.addEventListener('change', () => {
   if (before) commit({ color: f.color.value });
 });
 f.notes.addEventListener('change', () => commit({ notes: f.notes.value }));
+f.finish.addEventListener('change', () => commit({ finish: f.finish.value }));
 form.addEventListener('submit', (e) => e.preventDefault());
 for (const b of $$('[data-rot]')) b.addEventListener('click', () => rotate(Number(b.dataset.rot)));
 function rotate(by: number) {
@@ -502,6 +508,21 @@ viewer.onSelect = (id) => {
   if (id && !narrow.matches) showTab('item');
   if (id && narrow.matches && panel.dataset.open === 'true') showTab('item');
 };
+
+// ---------------------------------------------------------------- picture quality
+function renderQuality() {
+  const q = store.prefs.quality ?? (matchMedia('(pointer: coarse)').matches ? 'balanced' : 'high');
+  for (const b of $$('#quality button')) b.setAttribute('aria-pressed', String(b.dataset.q === q));
+  viewer.setQuality(q);
+}
+for (const b of $$('#quality button')) {
+  b.addEventListener('click', () => {
+    store.prefs.quality = b.dataset.q as 'high' | 'balanced' | 'fast';
+    store.savePrefs();
+    renderQuality();
+  });
+}
+renderQuality();
 
 // ---------------------------------------------------------------- more pane
 function renderUnits() {

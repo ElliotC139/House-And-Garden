@@ -80,6 +80,7 @@ const treads: Pt[][] = [
   ...winders([SX, Z_TOP], [W, Z_TOP], [W, Z_TOP + SW], [SX, Z_TOP + SW]),
 ];
 const Z_STAIR_END = Z_TOP + SW; // 4.7
+const CUP_END = 4.4; // back wall of the under-stairs cupboard
 
 // ---------- built-in fittings ----------
 const UNIT = '#f1f1ef';
@@ -103,6 +104,12 @@ const fittings: Fitting[] = [
   { type: 'toilet', level: 1, x: 0.34, z: 3.0, rot: 270, color: '#ffffff' },
   { type: 'basin', level: 1, x: 1.25, z: 2.95, color: '#ffffff' },
   { type: 'tiles', name: 'Wall tiles', level: 1, x: 0.85, z: 3.92, w: 1.7, d: 0.01, h: 2.0, elev: 0.55, color: '#f4f4f2' },
+  // Radiators
+  { type: 'radiator', level: 0, x: 4.67, z: 5.83, rot: 90, w: 1.2, h: 0.6, elev: 0.5, color: '#f4f4f2' },
+  { type: 'radiator', level: 0, x: 2.0, z: 2.25, rot: 270, w: 0.6, h: 0.6, color: '#f4f4f2' },
+  { type: 'radiator', level: 1, x: 1.55, z: 7.04, rot: 180, w: 1.0, h: 0.6, color: '#f4f4f2' },
+  { type: 'radiator', level: 1, x: 1.5, z: 0.06, w: 1.0, h: 0.6, color: '#f4f4f2' },
+  { type: 'towelrail', level: 1, x: 3.25, z: 6.2, rot: 90, color: '#c8ccd0' },
   // En suite shower room
   { type: 'shower', level: 1, x: 4.33, z: 6.7, rot: 180, w: 0.8, d: 0.8, color: '#ffffff' },
   { type: 'toilet', level: 1, x: 4.39, z: 5.85, rot: 90, color: '#ffffff' },
@@ -141,13 +148,15 @@ export const canford: HouseDef = {
     { level: 0, a: [0, 3.07], b: [SX, 3.07], t: T_INT, openings: [{ kind: 'door', from: 2.45, to: 3.23, head: 2.0, into: [2.8, 4.0] }] },
     // Under-stairs cupboard, opening into the living room
     // (its door is on the long side facing into the room, beside the hall door)
-    { level: 0, a: [3.2, 3.07], b: [3.2, Z_STAIR_END + 0.05], t: T_INT, openings: [{ kind: 'door', from: 3.3, to: 4.0, head: 1.95, into: [3.9, 3.9] }] },
-    { level: 0, a: [3.2, Z_STAIR_END + 0.05], b: [W, Z_STAIR_END + 0.05], t: T_INT },
+    { level: 0, a: [3.2, 3.07], b: [3.2, CUP_END], t: T_INT, openings: [{ kind: 'door', from: 3.3, to: 4.0, head: 1.95, into: [3.9, 3.9] }] },
+    { level: 0, a: [3.2, CUP_END], b: [SX, CUP_END], t: T_INT },
+    // under the top winders the cupboard wall stops at the underside of the stairs
+    { level: 0, a: [SX, CUP_END], b: [W, CUP_END], t: T_INT, h: 1.86 },
 
     // ---------- First floor ----------
     ...shell(
       1,
-      [{ kind: 'window', from: 0.6, to: 1.8, sill: 0.9, head: 2.1 }], // bedroom 2
+      [{ kind: 'window', from: 0.9, to: 2.1, sill: 0.9, head: 2.1 }], // bedroom 2
       [{ kind: 'window', from: 0.85, to: 2.25, sill: 0.9, head: 2.1 }], // bedroom 1
     ),
     // Bedroom 2, and its cupboard over the bottom of the stairs
@@ -176,8 +185,8 @@ export const canford: HouseDef = {
     { name: 'Kitchen', level: 0, rects: [[0, 0, 1.85, 3.02]], finish: 'lvt', dims: '3.02 × 1.85 m' },
     { name: 'Hall', level: 0, rects: [[1.95, 0, 1.6, 3.02], [3.55, 1.4, 0.28, 1.62]], finish: 'lvt', dims: '' },
     { name: 'WC', level: 0, rects: [[3.65, 0, 1.08, 1.3]], finish: 'lvt' },
-    { name: 'Living / dining', level: 0, rects: [[0, 3.12, 3.15, 3.98], [3.15, Z_STAIR_END + 0.1, 1.58, D - Z_STAIR_END - 0.1]], finish: 'lvt', dims: '4.73 × 3.98 m' },
-    { name: 'Cupboard', level: 0, rects: [[3.25, 3.12, 1.48, Z_STAIR_END - 3.12]], finish: 'lvt' },
+    { name: 'Living / dining', level: 0, rects: [[0, 3.12, 3.15, 3.98], [3.15, CUP_END + 0.05, 1.58, D - CUP_END - 0.05]], finish: 'lvt', dims: '4.73 × 3.98 m' },
+    { name: 'Cupboard', level: 0, rects: [[3.25, 3.12, 1.48, CUP_END - 3.17]], finish: 'lvt' },
 
     { name: 'Bedroom 2', level: 1, rects: [[0, 0, 3.3, 2.63]], finish: 'carpet', dims: '3.30 × 2.63 m' },
     { name: 'Cupboard', level: 1, rects: [[3.4, 0, 1.33, 1.5]], finish: 'carpet' },

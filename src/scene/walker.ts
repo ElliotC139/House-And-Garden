@@ -103,6 +103,8 @@ export class Walker {
     const dir = new THREE.Vector3(to.x - this.pos.x, 0, to.z - this.pos.z);
     const dist = dir.length();
     if (dist < 0.05) return;
+    // A floor seen through the stair well is a different storey: use the stairs button for that.
+    if (Math.abs(p.y - this.pos.y) > 1.2) return;
     dir.normalize();
     const block = this.blocked(dir, dist + RADIUS);
     let d = dist;
@@ -160,7 +162,8 @@ export class Walker {
     const len = step.length();
     if (len === 0) return;
     const dir = step.clone().normalize();
-    if (this.blocked(dir, len + RADIUS) === null) {
+    const ok = (d: THREE.Vector3, l: number) => this.blocked(d, l + RADIUS) === null && this.safeDrop(this.pos.x + d.x * l, this.pos.z + d.z * l);
+    if (ok(dir, len)) {
       this.pos.add(step);
       return;
     }
@@ -168,11 +171,25 @@ export class Walker {
     for (const axis of [new THREE.Vector3(step.x, 0, 0), new THREE.Vector3(0, 0, step.z)]) {
       const l = axis.length();
       if (l < 1e-4) continue;
-      if (this.blocked(axis.clone().normalize(), l + RADIUS) === null) {
+      if (ok(axis.clone().normalize(), l)) {
         this.pos.add(axis);
         return;
       }
     }
+  }
+
+  /** Floor height under a point (from just above your feet), or null if there's no floor. */
+  private floorAt(x: number, z: number): number | null {
+    this.ray.set(new THREE.Vector3(x, this.pos.y + 0.45, z), new THREE.Vector3(0, -1, 0));
+    this.ray.far = 6;
+    const h = this.ray.intersectObjects(this.v.house.walkables, false).find((o) => this.v.shown(o.object));
+    return h ? h.point.y : null;
+  }
+
+  /** Never walk off an edge: steps up or down of more than a stair's worth are refused. */
+  private safeDrop(x: number, z: number) {
+    const f = this.floorAt(x, z);
+    return f !== null && f > this.pos.y - 0.45;
   }
 
   /** Distance to the nearest obstacle along dir at knee height, or null. */
@@ -189,12 +206,12 @@ export class Walker {
 
   /** Follow the floor (and stairs) under your feet. */
   private settle(dt: number): boolean {
-    this.ray.set(new THREE.Vector3(this.pos.x, this.pos.y + 0.45, this.pos.z), new THREE.Vector3(0, -1, 0));
-    this.ray.far = 6;
-    const h = this.ray.intersectObjects(this.v.house.walkables, false).find((x) => this.v.shown(x.object));
-    if (!h) return false;
-    const dy = h.point.y - this.pos.y;
+    const f = this.floorAt(this.pos.x, this.pos.z);
+    if (f === null) return false;
+    const dy = f - this.pos.y;
     if (Math.abs(dy) < 0.002) return false;
+    // Follow steps smoothly; a big drop (which shouldn't happen) is ignored rather than falling a floor.
+    if (dy < -0.6 && !this.glide) return false;
     this.pos.y += dy * Math.min(1, dt * 14);
     return true;
   }

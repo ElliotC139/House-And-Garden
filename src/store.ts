@@ -198,6 +198,7 @@ export function cleanItem(raw: unknown): Item | null {
     h: Math.max(0.005, num(r.h, cat.h)),
     elev: num(r.elev, cat.elev ?? 0),
     color: /^#[0-9a-fA-F]{6}$/.test(color) ? color : cat.color,
+    finish: str(r.finish, '', 20),
     notes: str(r.notes, '', 2000),
     updated: num(r.updated, 0),
   };
@@ -227,6 +228,7 @@ interface Prefs {
   hidden: string[]; // hidden layer ids, plus 'roof' / 'garden' / 'labels'
   active: string; // layer new items go on
   units: 'metric' | 'imperial';
+  quality?: 'high' | 'balanced' | 'fast';
 }
 
 export class Store {
@@ -246,6 +248,7 @@ export class Store {
       if (Array.isArray(p.hidden)) this.prefs.hidden = p.hidden.filter((x: unknown) => typeof x === 'string');
       if (typeof p.active === 'string') this.prefs.active = p.active;
       if (p.units === 'imperial') this.prefs.units = 'imperial';
+      if (p.quality === 'high' || p.quality === 'balanced' || p.quality === 'fast') this.prefs.quality = p.quality;
     } catch {
       /* defaults */
     }

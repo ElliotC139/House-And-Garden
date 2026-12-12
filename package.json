@@ -16,6 +16,7 @@
   },
   "homepage": "https://github.com/ElliotC139/House-And-Garden#readme",
   "dependencies": {
+    "n8ao": "^1.10.1",
     "three": "^0.170.0"
   },
   "devDependencies": {

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import type { Fence, Finishes, GroundKind, HouseDef, Opening, Rect, Wall } from '../types';
-import { buildItemGroup, mat } from '../data/catalogue';
+import { buildItemGroup, mat, type Surface } from '../data/catalogue';
+import { worldUV } from './textures';
 
 export interface HouseScene {
   root: THREE.Group;
@@ -20,6 +21,11 @@ export interface HouseScene {
 
 const CUT = '#3b3b3b'; // tops of cut walls in plan and dollhouse views
 
+const GROUND_SURFACE: Record<GroundKind, Surface> = {
+  lawn: 'grass', verge: 'grass', patio: 'paving', path: 'paving', kerb: 'plain', drive: 'tarmac', road: 'tarmac', pavement: 'tarmac',
+  bed: 'bark', bark: 'bark', gravel: 'gravel', deck: 'wood',
+};
+
 // Thin lines along every edge of walls, floors, stairs and fittings, so white
 // walls, ceilings and doors read as separate surfaces when you walk round.
 const EDGE = new THREE.LineBasicMaterial({ color: '#6f6a62', transparent: true, opacity: 0.55 });
@@ -33,6 +39,7 @@ export function addEdges(obj: THREE.Object3D, material: THREE.LineBasicMaterial 
     if (!Array.isArray(m.material) && mm.transparent) continue; // skip glass
     const lines = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, threshold), material);
     lines.raycast = () => {};
+    lines.layers.set(1); // outlines only show in the plan view
     m.add(lines);
   }
 }
@@ -82,10 +89,10 @@ export function buildHouse(def: HouseDef): HouseScene {
   const centre = new THREE.Vector2(fx + fw / 2, fz + fd / 2);
 
   // ---------- walls ----------
-  const innerM = mat(F.walls);
-  const brickM = mat(F.brick, { rough: 0.95 });
+  const innerM = mat(F.walls, { kind: 'plaster' });
+  const brickM = mat(F.brick, { kind: 'brick' });
   const cutM = mat(CUT);
-  const skirtM = mat('#e2dfd8');
+  const skirtM = mat('#f1efea', { kind: 'paint', rough: 0.45 });
   for (const w of def.walls) {
     const lv = def.levels[w.level];
     const g = levels[w.level];
@@ -100,7 +107,7 @@ export function buildHouse(def: HouseDef): HouseScene {
     const plusOut = nx * mx + nz * mz > 0;
     const faces = [innerM, innerM, cutM, innerM, innerM, innerM];
     if (w.external) faces[plusOut ? 4 : 5] = brickM;
-    if (w.low) faces.fill(mat('#f6f5f2'));
+    if (w.low) faces.fill(mat('#f6f5f2', { kind: 'paint', rough: 0.45 }));
 
     const along = Math.abs(dx) > Math.abs(dz) ? 'x' : 'z';
     const start = along === 'x' ? Math.min(ax, bx) : Math.min(az, bz);
@@ -121,6 +128,7 @@ export function buildHouse(def: HouseDef): HouseScene {
       m.position.set(ax + dx * sm, lv.y + (y0 + y1) / 2, az + dz * sm);
       m.rotation.y = -ang;
       shadowed(m);
+      worldUV(m);
       m.userData.wall = true;
       addEdges(m);
       g.add(m);
@@ -157,8 +165,10 @@ export function buildHouse(def: HouseDef): HouseScene {
   for (const r of def.rooms) {
     const lv = def.levels[r.level];
     for (const [x, z, w, d] of r.rects) {
-      const m = boxAt(x, lv.y - 0.02, z, x + w, lv.y, z + d, mat(F.floors[r.finish] ?? '#dddddd'));
+      const kind: Surface = r.finish === 'carpet' ? 'carpet' : r.finish === 'lvt' || r.finish === 'wood' ? 'lvt' : r.finish === 'tile' ? 'tiles' : 'plain';
+      const m = boxAt(x, lv.y - 0.02, z, x + w, lv.y, z + d, mat(F.floors[r.finish] ?? '#dddddd', { kind }));
       m.castShadow = false;
+      worldUV(m);
       m.userData.walkable = true;
       m.userData.room = r.name;
       addEdges(m);
@@ -186,25 +196,36 @@ export function buildHouse(def: HouseDef): HouseScene {
 
   // Slab under the ground floor (shows as a plinth outside)
   const outer = def.roof.outer;
-  levels[0].add(boxAt(outer[0], -0.25, outer[1], outer[0] + outer[2], -0.02, outer[1] + outer[3], mat('#9b9690')));
+  {
+    // Ground-floor slab: also walkable, so door thresholds between rooms have a floor.
+    const slab = boxAt(outer[0], -0.25, outer[1], outer[0] + outer[2], -0.005, outer[1] + outer[3], [mat('#9b9690'), mat('#9b9690'), mat(F.floors.lvt ?? '#7b6450', { kind: 'lvt' }), mat('#9b9690'), mat('#9b9690'), mat('#9b9690')]);
+    worldUV(slab);
+    slab.userData.walkable = true;
+    levels[0].add(slab);
+    walkables.push(slab);
+  }
 
   // ---------- upper floor slabs, with the stair well cut out ----------
-  const ceilM = mat(F.ceiling);
-  const slabFaces = [cutM, cutM, mat('#e9e6e0'), ceilM, cutM, cutM];
+  const ceilM = mat(F.ceiling, { kind: 'plaster' });
+  const slabFaces = [cutM, cutM, mat(F.floors.carpet ?? '#c9bca8', { kind: 'carpet' }), ceilM, cutM, cutM];
   for (let li = 1; li < def.levels.length; li++) {
     const lv = def.levels[li];
     const holes = def.holes.filter((h) => h.level === li).map((h) => h.rect);
     for (const [x0, z0, x1, z1] of subtractRects([fx, fz, fx + fw, fz + fd], holes)) {
-      const m = boxAt(x0, lv.y - 0.25, z0, x1, lv.y - 0.02, z1, slabFaces);
+      const m = boxAt(x0, lv.y - 0.25, z0, x1, lv.y - 0.005, z1, slabFaces);
       m.userData.ceiling = true;
+      // Walkable too: it fills the gaps under doorways, so you can't drop through upstairs.
+      m.userData.walkable = true;
+      walkables.push(m);
+      worldUV(m);
       addEdges(m);
       levels[li].add(m);
     }
   }
 
   // ---------- stairs (carpeted treads; solid where they face the hall) ----------
-  const carpet = mat(F.floors.carpet ?? '#c9bca8');
-  const carpetDark = mat(new THREE.Color(F.floors.carpet ?? '#c9bca8').multiplyScalar(0.93).getStyle());
+  const carpet = mat(F.floors.carpet ?? '#c9bca8', { kind: 'carpet' });
+  const carpetDark = mat(new THREE.Color(F.floors.carpet ?? '#c9bca8').multiplyScalar(0.94).getStyle(), { kind: 'carpet' });
   for (const s of def.stairs) {
     const y0 = def.levels[s.fromLevel].y;
     const y1 = def.levels[s.fromLevel + 1].y;
@@ -228,10 +249,11 @@ export function buildHouse(def: HouseDef): HouseScene {
   }
 
   // ---------- roof ----------
-  addRoof(roof, def.roof.outer, def.roof.pitchDeg, def.roof.overhang, def.roof.plateY, mat(F.roof), brickM);
+  addRoof(roof, def.roof.outer, def.roof.pitchDeg, def.roof.overhang, def.roof.plateY, mat(F.roof, { kind: 'roof' }), brickM);
   {
     const top = def.levels[def.levels.length - 1];
     const ceil = boxAt(fx, top.y + top.ceiling, fz, fx + fw, top.y + top.ceiling + 0.1, fz + fd, [cutM, cutM, mat('#d8d4cc'), ceilM, cutM, cutM]);
+    worldUV(ceil);
     ceil.userData.ceiling = true;
     addEdges(ceil);
     roof.add(ceil);
@@ -255,6 +277,7 @@ export function buildHouse(def: HouseDef): HouseScene {
   // ---------- fixtures and fittings ----------
   for (const f of def.fittings) {
     const g = buildItemGroup(f.type, f.w ?? 0, f.d ?? 0, f.h ?? 0, f.color ?? '', true);
+    g.updateMatrixWorld(true);
     g.position.set(f.x, def.levels[f.level].y + (f.elev ?? g.userData.elev ?? 0), f.z);
     g.rotation.y = THREE.MathUtils.degToRad(-(f.rot ?? 0));
     addEdges(g, EDGE, 30);
@@ -269,9 +292,10 @@ export function buildHouse(def: HouseDef): HouseScene {
   // ---------- next-door houses ----------
   for (const [x, z, w, d] of def.neighbours) {
     const n = boxAt(x, -0.02, z, x + w, def.roof.plateY, z + d, [brickM, brickM, cutM, brickM, brickM, brickM]);
+    worldUV(n);
     neighbours.add(n);
     obstacles.push(n);
-    addRoof(neighbours, [x, z, w, d], def.roof.pitchDeg, def.roof.overhang, def.roof.plateY, mat(F.roof), brickM, false);
+    addRoof(neighbours, [x, z, w, d], def.roof.pitchDeg, def.roof.overhang, def.roof.plateY, mat(F.roof, { kind: 'roof' }), brickM, false);
     // Hint of their front and back windows
     for (const zz of [z - 0.01, z + d + 0.01]) {
       for (const [y0, y1] of [[1.0, 2.1], [3.55, 4.75]]) {
@@ -282,9 +306,10 @@ export function buildHouse(def: HouseDef): HouseScene {
   }
 
   // ---------- garden ----------
-  const grass = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), mat('#8aa877'));
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), mat('#7d9468', { kind: 'grass' }));
   grass.rotation.x = -Math.PI / 2;
   grass.position.y = -0.26;
+  worldUV(grass);
   grass.receiveShadow = true;
   grass.userData.walkable = true;
   root.add(grass);
@@ -293,8 +318,9 @@ export function buildHouse(def: HouseDef): HouseScene {
   for (const a of def.ground) {
     const [x, z, w, d] = a.rect;
     const k = GROUND[a.kind];
-    const m = boxAt(x, k.top - 0.06, z, x + w, k.top, z + d, mat(k.color));
+    const m = boxAt(x, k.top - 0.06, z, x + w, k.top, z + d, mat(k.color, { kind: GROUND_SURFACE[a.kind] }));
     m.castShadow = false;
+    worldUV(m);
     m.userData.walkable = true;
     m.userData.area = a.name;
     (a.name.startsWith('Next door') || a.kind === 'road' || a.kind === 'pavement' || a.kind === 'kerb' ? root : garden).add(m);
@@ -343,6 +369,7 @@ function addRoof(group: THREE.Group, outerRect: Rect, pitchDeg: number, ov: numb
     m.rotation.x = side * pitch;
     m.position.set(ox + ow / 2, plate + rise - (half * Math.tan(pitch)) / 2 + 0.1, oz + od / 2 + (side * half) / 2);
     group.add(m);
+    worldUV(m);
   }
   const tri = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(od, 0), new THREE.Vector2(od / 2, rise)]);
   const tGeo = new THREE.ExtrudeGeometry(tri, { depth: 0.3, bevelEnabled: false });
@@ -368,12 +395,12 @@ function addOpening(
     return mesh;
   };
   const out = plusOut ? 1 : -1;
-  const glassM = mat('#a8d0e0', { opacity: 0.28, rough: 0.05 });
+  const glassM = mat('#d6e8ef', { opacity: 0.16, rough: 0.03 });
   const ft = 0.06;
   // External frames are anthracite outside and white inside; internal ones are white.
   const frames: [THREE.Material, number][] = w.external
-    ? [[mat(F.windowOut, { rough: 0.5 }), out * 0.025], [mat(F.windowIn, { rough: 0.5 }), -out * 0.025]]
-    : [[mat(F.windowIn, { rough: 0.5 }), 0]];
+    ? [[mat(F.windowOut, { kind: 'plastic' }), out * 0.025], [mat(F.windowIn, { kind: 'plastic' }), -out * 0.025]]
+    : [[mat(F.windowIn, { kind: 'paint', rough: 0.4 }), 0]];
   const fd = w.external ? 0.05 : 0.08;
 
   if (o.kind === 'window') {
@@ -404,7 +431,7 @@ function addOpening(
     }
     const colour = o.kind === 'frontdoor' ? F.frontDoor : o.kind === 'french' ? F.windowIn : F.internalDoor;
     const leaf = new THREE.Group();
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.045, head - 0.01, lw - 0.02), mat(colour, { rough: 0.6 }));
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.045, head - 0.01, lw - 0.02), mat(colour, { kind: o.kind === 'frontdoor' ? 'gloss' : 'paint', rough: 0.4 }));
     panel.position.set(0, (head - 0.01) / 2, (sign * (lw - 0.02)) / 2);
     shadowed(panel);
     addEdges(panel);
@@ -442,13 +469,14 @@ function buildFence(f: Fence, obstacles: THREE.Object3D[]): THREE.Group {
   g.rotation.y = -ang;
   const colour = f.kind === 'gate' ? '#9c7247' : f.kind === 'hedge' ? '#3f6f31' : '#b88a5a';
   const thick = f.kind === 'hedge' ? 0.6 : 0.04;
-  const panel = shadowed(new THREE.Mesh(new THREE.BoxGeometry(len, f.h - 0.15, thick), mat(colour, { rough: 0.95 })));
+  const panel = shadowed(new THREE.Mesh(new THREE.BoxGeometry(len, f.h - 0.15, thick), mat(colour, { kind: f.kind === 'hedge' ? 'plain' : 'fence' })));
   panel.position.set(len / 2, 0.15 + (f.h - 0.15) / 2, 0);
   g.add(panel);
+  worldUV(panel);
   obstacles.push(panel);
   if (f.kind === 'closeboard' || f.kind === 'gate') {
     // concrete gravel boards and posts, like ours
-    const board = shadowed(new THREE.Mesh(new THREE.BoxGeometry(len, 0.15, 0.05), mat('#a7a39b')));
+    const board = shadowed(new THREE.Mesh(new THREE.BoxGeometry(len, 0.15, 0.05), mat('#a7a39b', { kind: 'paving' })));
     board.position.set(len / 2, 0.075, 0);
     g.add(board);
     const n = Math.max(1, Math.round(len / 1.83));
@@ -458,7 +486,7 @@ function buildFence(f: Fence, obstacles: THREE.Object3D[]): THREE.Group {
       g.add(post);
     }
     for (const yy of [0.35, f.h - 0.15]) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.08, 0.03), mat('#a77b4d'));
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.08, 0.03), mat('#a77b4d', { kind: 'wood' }));
       rail.position.set(len / 2, yy, 0.035);
       g.add(rail);
     }

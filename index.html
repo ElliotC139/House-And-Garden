@@ -107,6 +107,7 @@
           <label>Raised off floor (cm) <input id="f-elev" type="number" inputmode="decimal" step="1"></label>
           <label>Colour <input id="f-color" type="color"></label>
         </div>
+        <label>Material <select id="f-finish"></select></label>
         <fieldset>
           <legend>Position and turn</legend>
           <div class="nudge">
@@ -131,6 +132,13 @@
         <button data-units="metric" aria-pressed="true">Metres</button>
         <button data-units="imperial" aria-pressed="false">Feet and inches</button>
       </div>
+      <h2>Picture quality</h2>
+      <div class="seg wide" id="quality" role="group" aria-label="Picture quality">
+        <button data-q="high" aria-pressed="false">High</button>
+        <button data-q="balanced" aria-pressed="false">Balanced</button>
+        <button data-q="fast" aria-pressed="false">Fast</button>
+      </div>
+      <p class="help">High looks best. If moving around feels slow on your phone, try Balanced or Fast.</p>
       <h2>Back up or share the design</h2>
       <p class="help">Copy the whole design as text to keep a backup, or paste it to Claude so it can add the things in your photos.</p>
       <div class="row">

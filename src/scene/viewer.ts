@@ -2,10 +2,19 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import type { HouseDef, Item, ViewMode } from '../types';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { N8AOPass } from 'n8ao';
 import { addEdges, buildHouse, type HouseScene } from './house';
+import { configureTextures, skyTexture } from './textures';
+import { buildItemGroup } from '../data/catalogue';
 
 const ITEM_EDGE = new THREE.LineBasicMaterial({ color: '#000000', transparent: true, opacity: 0.28 });
-import { buildItemGroup } from '../data/catalogue';
+
+/** high: full shading and sharp shadows; balanced: half-resolution shading (phones); fast: no extra shading. */
+export type Quality = 'high' | 'balanced' | 'fast';
 import type { Store } from '../store';
 import { Walker } from './walker';
 import { formatLen } from '../units';
@@ -38,6 +47,10 @@ export class Viewer {
   onWalkMove: () => void = () => {};
 
   private sun: THREE.DirectionalLight;
+  private composer: EffectComposer;
+  private ao: InstanceType<typeof N8AOPass>;
+  private quality: Quality = 'high';
+  private sky: THREE.Texture;
   private grid: THREE.GridHelper;
   private selBox = new THREE.Box3();
   private selHelper: THREE.Box3Helper;
@@ -54,42 +67,66 @@ export class Viewer {
   constructor(private el: HTMLElement, readonly def: HouseDef, private store: Store) {
     const mobile = matchMedia('(pointer: coarse)').matches;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 2 : 2));
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.75 : 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // Filmic-but-faithful tone mapping keeps paint and fabric colours true.
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.toneMappingExposure = 1.3;
     el.append(this.renderer.domElement);
     this.renderer.domElement.className = 'gl';
     this.labels = new CSS2DRenderer();
     this.labels.domElement.className = 'labels';
     el.append(this.labels.domElement);
+    configureTextures(this.renderer, mobile);
 
     this.persp = new THREE.PerspectiveCamera(60, 1, 0.05, 400);
     this.walkCam = new THREE.PerspectiveCamera(70, 1, 0.05, 400);
     this.ortho = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 400);
+    this.ortho.layers.enable(1); // outlines only in the plan view
 
-    // Lights: soft sky plus a sun that casts shadows over the plot.
-    // Soft sky light, plus a fill light from one side so walls facing different
-    // ways come out as different shades (otherwise white rooms look flat).
-    this.scene.add(new THREE.HemisphereLight('#f4f8fb', '#e4dfd4', 1.15));
-    this.scene.add(new THREE.AmbientLight('#ffffff', 0.25));
-    const fill = new THREE.DirectionalLight('#ffffff', 0.95);
-    fill.position.set(8, 9, -6);
+    // Image-based light from a neutral "room" gives soft, believable bounce light and reflections.
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.6;
+    pmrem.dispose();
+    this.sky = skyTexture();
+
+    // Daylight: soft sky, and a low afternoon sun from the garden side that throws
+    // real shadows and pools of light through the windows and French doors.
+    this.scene.add(new THREE.HemisphereLight('#d7e6f4', '#b8ab95', 0.75));
+    const fill = new THREE.DirectionalLight('#eef3ff', 0.35);
+    fill.position.set(8, 9, -10);
     this.scene.add(fill);
-    this.sun = new THREE.DirectionalLight('#fff4e0', 2.2);
-    this.sun.position.set(-14, 26, -12);
+    this.sun = new THREE.DirectionalLight('#fff0d8', 3.1);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
+    this.sun.shadow.mapSize.set(mobile ? 2048 : 4096, mobile ? 2048 : 4096);
     const sc = this.sun.shadow.camera;
-    sc.left = -22; sc.right = 22; sc.top = 22; sc.bottom = -22; sc.near = 1; sc.far = 90;
-    this.sun.shadow.bias = -0.0005;
-    this.sun.shadow.normalBias = 0.02;
+    sc.left = -15; sc.right = 15; sc.top = 15; sc.bottom = -15; sc.near = 1; sc.far = 80;
+    this.sun.shadow.bias = -0.0003;
+    this.sun.shadow.normalBias = 0.025;
+    this.sun.shadow.radius = 3;
     this.scene.add(this.sun, this.sun.target);
 
     this.house = buildHouse(def);
     this.scene.add(this.house.root, this.itemsRoot, this.mGroup);
     const c = this.house.bounds.getCenter(new THREE.Vector3());
     this.sun.target.position.set(c.x, 0, c.z);
-    this.sun.position.set(c.x - 14, 26, c.z - 12);
+    this.sun.position.set(c.x - 9, 17, c.z + 13);
+
+    // Post-processing: ambient occlusion (soft contact shadows in corners and under
+    // furniture), anti-aliasing, then tone mapping.
+    this.composer = new EffectComposer(this.renderer);
+    this.ao = new N8AOPass(this.scene, this.persp, 512, 512);
+    this.ao.configuration.aoRadius = 0.9;
+    this.ao.configuration.distanceFalloff = 0.6;
+    this.ao.configuration.intensity = 3.5;
+    this.ao.configuration.gammaCorrection = false;
+    this.ao.setQualityMode('Medium');
+    this.composer.addPass(this.ao);
+    this.composer.addPass(new SMAAPass(512, 512));
+    this.composer.addPass(new OutputPass());
+    this.setQuality(mobile ? 'balanced' : 'high');
 
     this.grid = new THREE.GridHelper(60, 60, '#7d8b86', '#7d8b86');
     (this.grid.material as THREE.Material).transparent = true;
@@ -169,6 +206,22 @@ export class Viewer {
     document.addEventListener('visibilitychange', () => (this.last = performance.now()));
   }
 
+  setQuality(q: Quality) {
+    this.quality = q;
+    this.ao.configuration.halfRes = q !== 'high';
+    this.ao.configuration.intensity = q === 'high' ? 3.5 : 2.4;
+    this.ao.configuration.aoRadius = q === 'high' ? 0.9 : 0.7;
+    this.ao.setQualityMode('Medium');
+    this.ao.configuration.denoiseRadius = q === 'high' ? 12 : 8;
+    const size = q === 'high' ? 4096 : q === 'balanced' ? 2048 : 1024;
+    if (this.sun.shadow.mapSize.x !== size) {
+      this.sun.shadow.mapSize.set(size, size);
+      this.sun.shadow.map?.dispose();
+      this.sun.shadow.map = null as unknown as THREE.WebGLRenderTarget;
+    }
+    this.dirty = true;
+  }
+
   // ---------- view state ----------
   setMode(m: ViewMode) {
     this.mode = m;
@@ -176,10 +229,11 @@ export class Viewer {
     this.plan.enabled = m === 'plan';
     this.hoverRing.visible = false;
     if (m === 'walk') this.walker.enter();
-    this.scene.background = new THREE.Color(m === 'plan' ? '#e9ece7' : '#cfe2ee');
+    this.scene.background = m === 'plan' ? new THREE.Color('#e9ece7') : this.sky;
+    this.scene.fog = m === 'plan' ? null : new THREE.Fog('#e3e9ea', 40, 150);
     // Long sun shadows read as clutter on a floor plan.
     this.sun.castShadow = m !== 'plan';
-    this.sun.intensity = m === 'plan' ? 1.4 : 2.2;
+    this.sun.intensity = m === 'plan' ? 1.8 : 3.1;
     this.applyVisibility();
     this.fit(true);
     this.dirty = true;
@@ -239,7 +293,7 @@ export class Viewer {
       }
       const it = s.items.get(id);
       if (!it) continue;
-      const g = buildItemGroup(it.type, it.w, it.d, it.h, it.color);
+      const g = buildItemGroup(it.type, it.w, it.d, it.h, it.color, false, it.finish);
       g.position.set(it.x, this.house.groundY(it.x, it.z, it.level) + it.elev, it.z);
       g.rotation.y = THREE.MathUtils.degToRad(-it.rot);
       g.userData.itemId = id;
@@ -332,6 +386,8 @@ export class Viewer {
     const r = this.el.getBoundingClientRect();
     const w = Math.max(1, r.width), h = Math.max(1, r.height);
     this.renderer.setSize(w, h, false);
+    this.composer.setPixelRatio(this.renderer.getPixelRatio());
+    this.composer.setSize(w, h);
     this.labels.setSize(w, h);
     this.persp.aspect = w / h;
     this.persp.fov = w < h ? 72 : 60;
@@ -553,7 +609,12 @@ export class Viewer {
     if (!need) return;
     this.dirty = false;
     if (this.selected) this.updateSelection();
-    this.renderer.render(this.scene, this.camera);
+    if (this.quality !== 'fast' && this.mode !== 'plan') {
+      this.ao.camera = this.camera;
+      this.composer.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
     this.labels.render(this.scene, this.camera);
   }
 }
