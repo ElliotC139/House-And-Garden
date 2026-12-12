@@ -516,11 +516,13 @@ export function stripes(): SurfaceTex {
 /** Give a box geometry UVs in metres, from its size. */
 export function scaleBoxUV(geo: THREE.BufferGeometry, w: number, h: number, d: number) {
   const uv = geo.getAttribute('uv') as THREE.BufferAttribute | undefined;
-  if (!uv || uv.count !== 24) return;
+  if (!uv || uv.count % 6 !== 0) return;
+  // Works for plain boxes (4 vertices a face) and rounded boxes (faces in the same order).
+  const per = uv.count / 6;
   const dims: [number, number][] = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
   for (let f = 0; f < 6; f++) {
-    for (let k = 0; k < 4; k++) {
-      const i = f * 4 + k;
+    for (let k = 0; k < per; k++) {
+      const i = f * per + k;
       uv.setXY(i, uv.getX(i) * dims[f][0], uv.getY(i) * dims[f][1]);
     }
   }

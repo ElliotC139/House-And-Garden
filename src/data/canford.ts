@@ -108,24 +108,29 @@ const fittings: Fitting[] = [
   { type: 'venetian', name: 'Venetian blind', level: 0, x: 1.075, z: 0.04, w: 1.1, d: 0.05, h: 0.55, elev: 1.55, color: '#f4f2ee' },
   // Downstairs WC: toilet under the window, little basin opposite it, towel radiator on the party wall
   { type: 'toilet', level: 0, x: 4.3, z: 0.34, color: '#ffffff' },
-  { type: 'basin', name: 'Cloakroom basin', level: 0, x: 4.47, z: 1.13, rot: 180, w: 0.4, d: 0.28, color: '#ffffff' },
+  { type: 'cloakbasin', name: 'Cloakroom basin', level: 0, x: 4.47, z: 1.15, rot: 180, w: 0.4, d: 0.25, color: '#ffffff' },
   { type: 'towelrail', level: 0, x: 4.69, z: 0.78, rot: 90, w: 0.4, h: 0.8, color: '#f4f4f2' },
+  { type: 'wallshelf', name: 'Shelf over the towel rail', level: 0, x: 4.65, z: 0.78, rot: 90, w: 0.42, d: 0.14, h: 0.03, elev: 1.3, color: '#8a6440' },
   // Bathroom: from the door, the bath runs along the left-hand wall with a shower screen at the far end;
   // basin (mirror and shelf niche above) and WC side by side on the far wall; towel radiator by the door.
   { type: 'bath', level: 1, x: 0.86, z: B1 - 0.4, w: 1.7, d: 0.7, color: '#ffffff' },
   { type: 'bathscreen', name: 'Shower screen', level: 1, x: 0.45, z: B1 - 0.76, w: 0.8, d: 0.02, h: 1.4, elev: 0.55, color: '#bfe3f2' },
   { type: 'basin', level: 1, x: 0.24, z: B2 + 0.88, rot: 270, w: 0.55, d: 0.44, color: '#ffffff' },
   { type: 'toilet', level: 1, x: 0.34, z: B2 + 0.31, rot: 270, color: '#ffffff' },
-  { type: 'mirror', level: 1, x: 0.015, z: B2 + 0.88, rot: 270, w: 0.4, h: 0.5, elev: 1.25, color: '#f2f2f2' },
+  { type: 'niche', name: 'Recessed shelf', level: 1, x: 0.05, z: B2 + 0.62, rot: 90, w: 1.0, d: 0.1, h: 0.32, elev: 1.15, color: '#f6f6f4' },
   { type: 'towelrail', level: 1, x: 1.55, z: B2 + 0.09, w: 0.5, h: 1.2, color: '#c8ccd0' },
   { type: 'tiles', name: 'Wall tiles', level: 1, x: 0.86, z: B1 - 0.045, w: 1.7, d: 0.01, h: 1.85, elev: 0.55, color: '#f4f4f2' },
   { type: 'tiles', name: 'Wall tiles', level: 1, x: 0.01, z: (B1 + B2) / 2, rot: 90, w: B1 - B2 - 0.1, d: 0.01, h: 2.4, color: '#f4f4f2' },
+  { type: 'tiles', name: 'Wall tiles', level: 1, x: 1.225, z: B2 + 0.056, w: 2.43, d: 0.01, h: 2.4, color: '#f4f4f2' },
+  { type: 'tiles', name: 'Wall tiles', level: 1, x: 2.444, z: (3.48 + B1 - 0.05) / 2, rot: 270, w: B1 - 0.05 - 3.48, d: 0.01, h: 2.4, color: '#f4f4f2' },
   // En suite: long and narrow beside the stairs. Small shower at the front end, towel rail and basin opposite the door, WC at the back.
   { type: 'shower', level: 1, x: 4.35, z: 5.18, rot: 90, w: 0.76, d: 0.76, color: '#ffffff' },
   { type: 'towelrail', level: 1, x: 4.69, z: 5.95, rot: 90, color: '#c8ccd0' },
   { type: 'basin', level: 1, x: 4.5, z: 6.55, rot: 90, w: 0.5, d: 0.4, color: '#ffffff' },
   { type: 'toilet', level: 1, x: 3.65, z: D - 0.34, rot: 180, color: '#ffffff' },
   { type: 'tiles', name: 'Wall tiles', level: 1, x: 4.725, z: (4.8 + D) / 2, rot: 270, w: D - 4.8, d: 0.01, h: 2.4, color: '#f4f4f2' },
+  { type: 'tiles', name: 'Wall tiles', level: 1, x: 3.93, z: D - 0.006, rot: 180, w: 1.56, d: 0.01, h: 2.4, color: '#f4f4f2' },
+  { type: 'tiles', name: 'Wall tiles', level: 1, x: 3.93, z: 4.806, w: 1.56, d: 0.01, h: 2.4, color: '#f4f4f2' },
   // The cupboard over the stairs: full-height door, its bottom half filled by the boxed-in stairs below
   { type: 'box', name: 'Stair bulkhead', level: 1, x: 4.09, z: 1.69, w: 1.28, d: 1.07, h: 0.9, color: '#f4f2ee' },
   // Radiators

@@ -7,6 +7,7 @@ import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { N8AOPass } from 'n8ao';
 import { addEdges, buildHouse, type HouseScene } from './house';
@@ -111,16 +112,26 @@ export class Viewer {
     for (const k of ['turbidity', 'rayleigh', 'mieCoefficient', 'mieDirectionalG']) envSky.material.uniforms[k].value = su[k].value;
     envSky.material.uniforms.sunPosition.value.copy(sunDir);
     envScene.add(envSky);
-    envScene.add(new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#d9d0c0' })).translateY(-1));
-    this.scene.environment = pmrem.fromScene(envScene, 0.02).texture;
-    this.scene.environmentIntensity = 0.5;
+    envScene.add(new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#e8dccb' })).translateY(-1));
+    // A warm, wall-coloured band round the horizon: chrome, ceramics and glass indoors pick up
+    // room-like reflections instead of a blue sky in every direction.
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(60, 60, 34, 32, 1, true), new THREE.MeshBasicMaterial({ color: '#d8d0c4', side: THREE.BackSide }));
+    band.position.y = 15;
+    envScene.add(band);
+    // Reflections and soft fill come from a neutral room (white ceiling, warm walls) rather than open sky:
+    // indoors, a white lid or a chrome tap should mirror a room, not a blue sky.
+    const room = new RoomEnvironment();
+    room.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined; if (m && m.color && !(m as unknown as { emissive?: unknown }).emissive) m.color.lerp(new THREE.Color('#e9dfd0'), 0.35); });
+    envScene.position.set(0, 0, 0);
+    this.scene.environment = pmrem.fromScene(room, 0.03).texture;
+    this.scene.environmentIntensity = 0.38;
     pmrem.dispose();
     this.sky = skyTexture();
 
     // Late-afternoon sun from the garden side: warm light, long soft shadows,
     // sunlight pooling through the French doors.
-    this.scene.add(new THREE.HemisphereLight('#dfe7f0', '#e6d7bd', 0.7));
-    const fill = new THREE.DirectionalLight('#dfe8ff', 0.25);
+    this.scene.add(new THREE.HemisphereLight('#f3eee6', '#e9dcc6', 0.85));
+    const fill = new THREE.DirectionalLight('#f1ede6', 0.3);
     fill.position.set(8, 9, -10);
     this.scene.add(fill);
     this.sun = new THREE.DirectionalLight('#ffd7a3', 3.6);
@@ -156,7 +167,7 @@ export class Viewer {
     this.composer.addPass(new OutputPass());
     // Colour grade: a touch more contrast and saturation, warm highlights, cool shadows, gentle vignette.
     this.grade = new ShaderPass({
-      uniforms: { tDiffuse: { value: null }, contrast: { value: 1.07 }, saturation: { value: 1.12 }, vignette: { value: 0.32 } },
+      uniforms: { tDiffuse: { value: null }, contrast: { value: 1.07 }, saturation: { value: 1.12 }, vignette: { value: 0.28 } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `
         uniform sampler2D tDiffuse; uniform float contrast, saturation, vignette; varying vec2 vUv;
@@ -166,7 +177,7 @@ export class Viewer {
           float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
           col = mix(vec3(l), col, saturation);
           col = (col - 0.5) * contrast + 0.5;
-          col += vec3(-0.012, 0.0, 0.022) * (1.0 - l);          // cool shadows
+          col += vec3(0.006, 0.002, -0.004) * (1.0 - l);        // neutral, slightly warm shadows
           col *= mix(vec3(1.0), vec3(1.035, 1.0, 0.955), l);     // warm highlights
           vec2 d = vUv - 0.5;
           col *= 1.0 - vignette * dot(d, d) * 1.5;

@@ -559,18 +559,33 @@ function addOpening(
         const peg = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.4), mat('#c9ccce', { kind: 'metal' }));
         peg.position.set(sx * 0.04, 1.75, zc);
         leaf.add(peg);
-        const robe = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.95, 0.42), mat('#2f3a4a', { kind: 'fabric' }));
-        robe.position.set(sx * 0.08, 1.25, zc - 0.05);
-        leaf.add(robe);
-        const robe2 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.8, 0.36), mat('#9fb6cf', { kind: 'fabric' }));
-        robe2.position.set(sx * 0.13, 1.3, zc + 0.08);
-        leaf.add(robe2);
+        const coatCols = ['#2f3a4a', '#9fb6cf', '#6b5a48'];
+        for (let k = 0; k < 3; k++) {
+          const len = 0.95 - k * 0.12;
+          const coat = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.17, len, 18, 1), mat(coatCols[k], { kind: 'fabric' }));
+          coat.scale.set(0.45, 1, 1.25);
+          coat.position.set(sx * (0.07 + k * 0.035), 1.72 - len / 2, zc + (k - 1) * 0.11);
+          coat.rotation.z = sx * 0.04;
+          shadowed(coat);
+          leaf.add(coat);
+          const hood = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 10), mat(coatCols[k], { kind: 'fabric' }));
+          hood.scale.set(0.6, 0.7, 1.1);
+          hood.position.set(sx * (0.07 + k * 0.035), 1.74, zc + (k - 1) * 0.11);
+          leaf.add(hood);
+        }
       }
     }
+    // A door with coats or shoes hung on it can't swing flat to the wall.
+    let swungRot = openRot;
+    if (o.decor) {
+      let diff = openRot - closedRot;
+      diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+      swungRot = closedRot + diff * (o.decor === 'coats' ? 0.72 : 0.8);
+    }
     leaf.position.copy(openPos);
-    leaf.rotation.y = openRot;
+    leaf.rotation.y = swungRot;
     g.add(leaf);
-    DOORS.push({ leaf, closedRot, openRot, closedPos, openPos, centre: at((s0 + s1) / 2, 0, 0), t: 1 });
+    DOORS.push({ leaf, closedRot, openRot: swungRot, closedPos, openPos, centre: at((s0 + s1) / 2, 0, 0), t: 1 });
   }
   for (const [fm, off] of frames) add(new THREE.Mesh(new THREE.BoxGeometry(width + 0.1, 0.05, w.external ? fd : w.t + 0.02), fm), (s0 + s1) / 2, head + 0.025, off);
   // Architraves: moulded trim round internal door openings, on both faces of the wall.
