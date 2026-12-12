@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>House and garden planner</title>
+<meta name="claude:search" content="A 3D planner for a two-bedroom house and its garden. Switch between an aerial floor plan, a 3D dollhouse view and a first-person walk-through, add furniture and garden features on layers, resize them to real measurements and measure distances. Works like an interior design and floor plan tool, on phone or desktop.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap" rel="stylesheet">
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <div class="brand">
+      <h1 id="house-name">The Canford</h1>
+      <p id="status" aria-live="polite">Loading your design…</p>
+    </div>
+    <div class="seg" id="views" role="group" aria-label="View">
+      <button data-view="plan" aria-pressed="true">Plan</button>
+      <button data-view="orbit" aria-pressed="false">3D</button>
+      <button data-view="walk" aria-pressed="false">Walk</button>
+    </div>
+    <div class="seg" id="floors" role="group" aria-label="Floor">
+      <button data-floor="0" aria-pressed="true">Ground</button>
+      <button data-floor="1" aria-pressed="false">First</button>
+      <button data-floor="all" aria-pressed="false">Whole</button>
+    </div>
+  </header>
+
+  <main id="stage">
+    <div class="tools">
+      <button id="btn-fit" title="Reset view" aria-label="Reset view"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <button id="btn-measure" title="Measure" aria-label="Measure" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 17 17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2"/></svg></button>
+      <button id="btn-undo" title="Undo" aria-label="Undo" disabled><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+    </div>
+    <p id="hint"></p>
+    <div id="walkui" hidden>
+      <div id="joy" aria-hidden="true"><div id="knob"></div></div>
+      <button id="btn-stairs">Go upstairs</button>
+    </div>
+    <div id="toast" role="status"></div>
+  </main>
+
+  <aside id="panel" data-open="false">
+    <nav id="tabs" role="tablist">
+      <button role="tab" data-tab="layers" aria-selected="true">Layers</button>
+      <button role="tab" data-tab="add" aria-selected="false">Add</button>
+      <button role="tab" data-tab="item" aria-selected="false" id="tab-item">Selected</button>
+      <button role="tab" data-tab="more" aria-selected="false">More</button>
+    </nav>
+
+    <section class="pane" data-pane="layers">
+      <h2>Base</h2>
+      <ul class="list" id="base-layers"></ul>
+      <h2>Your layers</h2>
+      <p class="help">Items you add go on the layer marked <em>adding here</em>. Keep what you already own on one layer and try ideas on others, then switch them on and off to compare.</p>
+      <ul class="list" id="user-layers"></ul>
+      <div class="row">
+        <button class="btn" id="add-existing">+ What we have</button>
+        <button class="btn" id="add-idea">+ Idea layer</button>
+      </div>
+    </section>
+
+    <section class="pane" data-pane="add" hidden>
+      <input type="search" id="cat-search" placeholder="Search furniture and garden" aria-label="Search the catalogue">
+      <div class="chips" id="cat-chips"></div>
+      <div class="grid" id="cat-grid"></div>
+    </section>
+
+    <section class="pane" data-pane="item" hidden>
+      <div id="item-empty" class="empty">Tap something in the plan or 3D view to select it, or add something from <b>Add</b>.</div>
+      <form id="item-form" hidden autocomplete="off">
+        <label>Name <input id="f-name" maxlength="80"></label>
+        <div class="two">
+          <label>Layer <select id="f-layer"></select></label>
+          <label>Floor <select id="f-level"><option value="0">Ground / garden</option><option value="1">First floor</option></select></label>
+        </div>
+        <fieldset>
+          <legend>Size <span class="unit" id="size-unit">cm</span></legend>
+          <div class="three">
+            <label>Width <input id="f-w" type="number" inputmode="decimal" step="1" min="1"></label>
+            <label>Depth <input id="f-d" type="number" inputmode="decimal" step="1" min="1"></label>
+            <label>Height <input id="f-h" type="number" inputmode="decimal" step="1" min="1"></label>
+          </div>
+          <p class="help" id="f-size-alt"></p>
+        </fieldset>
+        <div class="two">
+          <label>Raised off floor (cm) <input id="f-elev" type="number" inputmode="decimal" step="1"></label>
+          <label>Colour <input id="f-color" type="color"></label>
+        </div>
+        <fieldset>
+          <legend>Position and turn</legend>
+          <div class="nudge">
+            <button type="button" class="btn" data-rot="-90">↺ 90°</button>
+            <button type="button" class="btn" data-rot="-15">↺ 15°</button>
+            <button type="button" class="btn" data-rot="15">↻ 15°</button>
+            <button type="button" class="btn" data-rot="90">↻ 90°</button>
+          </div>
+          <p class="help">Drag it in the plan or 3D view to move it. On a phone, tap it first, then drag.</p>
+        </fieldset>
+        <label>Notes <textarea id="f-notes" rows="2" maxlength="2000" placeholder="Where it's from, price, link…"></textarea></label>
+        <div class="row">
+          <button type="button" class="btn" id="f-dup">Duplicate</button>
+          <button type="button" class="btn danger" id="f-del">Delete</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="pane" data-pane="more" hidden>
+      <h2>Units</h2>
+      <div class="seg wide" id="units" role="group" aria-label="Units">
+        <button data-units="metric" aria-pressed="true">Metres</button>
+        <button data-units="imperial" aria-pressed="false">Feet and inches</button>
+      </div>
+      <h2>Back up or share the design</h2>
+      <p class="help">Copy the whole design as text to keep a backup, or paste it to Claude so it can add the things in your photos.</p>
+      <div class="row">
+        <button class="btn" id="copy-json">Copy design</button>
+        <button class="btn" id="show-import">Paste a design…</button>
+      </div>
+      <div id="import-box" hidden>
+        <textarea id="import-text" rows="5" placeholder="Paste design text here"></textarea>
+        <button class="btn primary" id="do-import">Import</button>
+      </div>
+      <h2>About this house</h2>
+      <p class="help" id="about"></p>
+      <h2>Controls</h2>
+      <ul class="keys">
+        <li><b>Plan</b> drag to pan, pinch or scroll to zoom</li>
+        <li><b>3D</b> drag to orbit, two fingers or right-drag to pan</li>
+        <li><b>Walk</b> drag to look around, tap the floor to go there; on a computer W A S D or the arrow keys, Shift to hurry</li>
+      </ul>
+    </section>
+  </aside>
+</div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

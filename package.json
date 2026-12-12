@@ -1,0 +1,29 @@
+{
+  "name": "house-and-garden",
+  "version": "1.0.0",
+  "description": "3D house and garden planner",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc && vite build",
+    "preview": "vite preview --host"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ElliotC139/House-And-Garden.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ElliotC139/House-And-Garden/issues"
+  },
+  "homepage": "https://github.com/ElliotC139/House-And-Garden#readme",
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.170.0",
+    "typescript": "^7.0.2",
+    "vite": "^6.4.6",
+    "vite-plugin-singlefile": "^2.3.4"
+  },
+  "private": true,
+  "type": "module"
+}
