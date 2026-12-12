@@ -241,10 +241,10 @@ export function grass(): SurfaceTex {
   return make(
     'grass', 1.5, 512,
     (g, s, rnd) => {
-      g.fillStyle = '#4b6437';
+      g.fillStyle = '#5b7442';
       g.fillRect(0, 0, s, s);
       for (let i = 0; i < 26000; i++) {
-        g.strokeStyle = hsl(78 + rnd() * 22, 18 + rnd() * 16, 18 + rnd() * 18);
+        g.strokeStyle = hsl(76 + rnd() * 22, 22 + rnd() * 16, 24 + rnd() * 20);
         g.lineWidth = 1;
         const x = rnd() * s, y = rnd() * s;
         g.beginPath();
@@ -488,6 +488,27 @@ export function quartz(): SurfaceTex {
     g.fillRect(0, 0, s, s);
     noise(g, s, rnd, 9000, ['#d2cfca', '#f4f3f1', '#bfbbb5', '#c9c6c0'], 1, 3);
   });
+}
+
+/** Ticking stripe upholstery, near white with darker stripes, to be tinted. */
+export function stripes(): SurfaceTex {
+  return make('stripes', 0.12, 256, (g, s, rnd) => {
+    g.fillStyle = '#f1efe8';
+    g.fillRect(0, 0, s, s);
+    const n = 6, w = s / n;
+    for (let i = 0; i < n; i++) {
+      g.fillStyle = 'rgba(40,45,30,0.5)';
+      g.fillRect(i * w + w * 0.15, 0, w * 0.32, s);
+    }
+    noise(g, s, rnd, 4000, ['rgba(0,0,0,0.05)', 'rgba(255,255,255,0.08)'], 1, 2);
+  }, (g, s) => {
+    g.fillStyle = '#808080';
+    g.fillRect(0, 0, s, s);
+    for (let i = 0; i < s; i += 3) {
+      g.fillStyle = '#909090';
+      g.fillRect(0, i, s, 1);
+    }
+  }, 0.4);
 }
 
 // ---------------------------------------------------------------- UV helpers

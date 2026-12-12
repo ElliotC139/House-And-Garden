@@ -2,10 +2,12 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import type { HouseDef, Item, ViewMode } from '../types';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { N8AOPass } from 'n8ao';
 import { addEdges, buildHouse, type HouseScene } from './house';
 import { configureTextures, skyTexture } from './textures';
@@ -51,6 +53,10 @@ export class Viewer {
   private ao: InstanceType<typeof N8AOPass>;
   private quality: Quality = 'high';
   private sky: THREE.Texture;
+  private sunDir = new THREE.Vector3();
+  private skyMesh: Sky;
+  private bloom: UnrealBloomPass;
+  private grade: ShaderPass;
   private grid: THREE.GridHelper;
   private selBox = new THREE.Box3();
   private selHelper: THREE.Box3Helper;
@@ -71,8 +77,9 @@ export class Viewer {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     // Filmic-but-faithful tone mapping keeps paint and fabric colours true.
-    this.renderer.toneMapping = THREE.NeutralToneMapping;
-    this.renderer.toneMappingExposure = 1.3;
+    // Filmic tone mapping, like a game camera: rich contrast, bright skies roll off softly.
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
     el.append(this.renderer.domElement);
     this.renderer.domElement.className = 'gl';
     this.labels = new CSS2DRenderer();
@@ -85,34 +92,53 @@ export class Viewer {
     this.ortho = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 400);
     this.ortho.layers.enable(1); // outlines only in the plan view
 
-    // Image-based light from a neutral "room" gives soft, believable bounce light and reflections.
+    // Physically based sky (atmospheric scattering) for the background, and the same sky
+    // blurred into an environment map for soft, believable daylight and reflections.
+    const sunDir = new THREE.Vector3(-0.55, 0.5, 0.67).normalize();
+    this.skyMesh = new Sky();
+    this.skyMesh.scale.setScalar(350);
+    const su = this.skyMesh.material.uniforms;
+    su.turbidity.value = 3.2;
+    su.rayleigh.value = 1.9;
+    su.mieCoefficient.value = 0.004;
+    su.mieDirectionalG.value = 0.82;
+    su.sunPosition.value.copy(sunDir);
+    this.scene.add(this.skyMesh);
     const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.6;
+    const envScene = new THREE.Scene();
+    const envSky = new Sky();
+    envSky.scale.setScalar(100);
+    for (const k of ['turbidity', 'rayleigh', 'mieCoefficient', 'mieDirectionalG']) envSky.material.uniforms[k].value = su[k].value;
+    envSky.material.uniforms.sunPosition.value.copy(sunDir);
+    envScene.add(envSky);
+    envScene.add(new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#d9d0c0' })).translateY(-1));
+    this.scene.environment = pmrem.fromScene(envScene, 0.02).texture;
+    this.scene.environmentIntensity = 0.5;
     pmrem.dispose();
     this.sky = skyTexture();
 
-    // Daylight: soft sky, and a low afternoon sun from the garden side that throws
-    // real shadows and pools of light through the windows and French doors.
-    this.scene.add(new THREE.HemisphereLight('#d7e6f4', '#b8ab95', 0.75));
-    const fill = new THREE.DirectionalLight('#eef3ff', 0.35);
+    // Late-afternoon sun from the garden side: warm light, long soft shadows,
+    // sunlight pooling through the French doors.
+    this.scene.add(new THREE.HemisphereLight('#dfe7f0', '#e6d7bd', 0.7));
+    const fill = new THREE.DirectionalLight('#dfe8ff', 0.25);
     fill.position.set(8, 9, -10);
     this.scene.add(fill);
-    this.sun = new THREE.DirectionalLight('#fff0d8', 3.1);
+    this.sun = new THREE.DirectionalLight('#ffd7a3', 3.6);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(mobile ? 2048 : 4096, mobile ? 2048 : 4096);
     const sc = this.sun.shadow.camera;
     sc.left = -15; sc.right = 15; sc.top = 15; sc.bottom = -15; sc.near = 1; sc.far = 80;
     this.sun.shadow.bias = -0.0003;
     this.sun.shadow.normalBias = 0.025;
-    this.sun.shadow.radius = 3;
+    this.sun.shadow.radius = 4;
     this.scene.add(this.sun, this.sun.target);
+    this.sunDir = sunDir;
 
     this.house = buildHouse(def);
     this.scene.add(this.house.root, this.itemsRoot, this.mGroup);
     const c = this.house.bounds.getCenter(new THREE.Vector3());
     this.sun.target.position.set(c.x, 0, c.z);
-    this.sun.position.set(c.x - 9, 17, c.z + 13);
+    this.sun.position.copy(this.sun.target.position).addScaledVector(this.sunDir, 26);
 
     // Post-processing: ambient occlusion (soft contact shadows in corners and under
     // furniture), anti-aliasing, then tone mapping.
@@ -124,8 +150,31 @@ export class Viewer {
     this.ao.configuration.gammaCorrection = false;
     this.ao.setQualityMode('Medium');
     this.composer.addPass(this.ao);
-    this.composer.addPass(new SMAAPass(512, 512));
+    // A soft glow around bright windows, lamps and sunlit surfaces.
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.28, 0.55, 0.92);
+    this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
+    // Colour grade: a touch more contrast and saturation, warm highlights, cool shadows, gentle vignette.
+    this.grade = new ShaderPass({
+      uniforms: { tDiffuse: { value: null }, contrast: { value: 1.07 }, saturation: { value: 1.12 }, vignette: { value: 0.32 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `
+        uniform sampler2D tDiffuse; uniform float contrast, saturation, vignette; varying vec2 vUv;
+        void main() {
+          vec4 c = texture2D(tDiffuse, vUv);
+          vec3 col = c.rgb;
+          float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+          col = mix(vec3(l), col, saturation);
+          col = (col - 0.5) * contrast + 0.5;
+          col += vec3(-0.012, 0.0, 0.022) * (1.0 - l);          // cool shadows
+          col *= mix(vec3(1.0), vec3(1.035, 1.0, 0.955), l);     // warm highlights
+          vec2 d = vUv - 0.5;
+          col *= 1.0 - vignette * dot(d, d) * 1.5;
+          gl_FragColor = vec4(clamp(col, 0.0, 1.0), c.a);
+        }`,
+    });
+    this.composer.addPass(this.grade);
+    this.composer.addPass(new SMAAPass(512, 512));
     this.setQuality(mobile ? 'balanced' : 'high');
 
     this.grid = new THREE.GridHelper(60, 60, '#7d8b86', '#7d8b86');
@@ -209,6 +258,7 @@ export class Viewer {
   setQuality(q: Quality) {
     this.quality = q;
     this.ao.configuration.halfRes = q !== 'high';
+    this.bloom.strength = q === 'high' ? 0.28 : 0.2;
     this.ao.configuration.intensity = q === 'high' ? 3.5 : 2.4;
     this.ao.configuration.aoRadius = q === 'high' ? 0.9 : 0.7;
     this.ao.setQualityMode('Medium');
@@ -230,10 +280,11 @@ export class Viewer {
     this.hoverRing.visible = false;
     if (m === 'walk') this.walker.enter();
     this.scene.background = m === 'plan' ? new THREE.Color('#e9ece7') : this.sky;
-    this.scene.fog = m === 'plan' ? null : new THREE.Fog('#e3e9ea', 40, 150);
+    this.skyMesh.visible = m !== 'plan';
+    this.scene.fog = m === 'plan' ? null : new THREE.Fog('#cfdbe4', 70, 260);
     // Long sun shadows read as clutter on a floor plan.
     this.sun.castShadow = m !== 'plan';
-    this.sun.intensity = m === 'plan' ? 1.8 : 3.1;
+    this.sun.intensity = m === 'plan' ? 2.0 : 3.6;
     this.applyVisibility();
     this.fit(true);
     this.dirty = true;

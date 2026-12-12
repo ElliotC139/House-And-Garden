@@ -18,6 +18,8 @@ export interface Opening {
   head?: number; // height of top above the floor
   /** For doors: a point in the room the door swings into. */
   into?: [x: number, z: number];
+  /** For doors: which end the hinges are at ('from' is the default). */
+  hinge?: 'from' | 'to';
 }
 
 export interface Wall {
@@ -50,6 +52,17 @@ export interface Stair {
   treads: Pt[][];
   /** Treads in front of this z are solid down to the floor (the side of the flight seen from the hall). */
   solidBeforeZ?: number;
+}
+
+/** White spindle bannister along an edge; ya / yb are the floor or stair-nosing heights at each end. */
+export interface Balustrade {
+  level: number;
+  a: Pt;
+  b: Pt;
+  ya: number;
+  yb: number;
+  newelA?: boolean;
+  newelB?: boolean;
 }
 
 /** Something built in: kitchen units, bathroom suites, radiators. Uses catalogue shapes. */
@@ -113,6 +126,7 @@ export interface HouseDef {
   stairs: Stair[];
   /** Holes in upper floors for the stairs. */
   holes: { level: number; rect: Rect }[];
+  balustrades: Balustrade[];
   /** Where "Go upstairs / downstairs" puts you: [x, z, yawDeg]. */
   stairSpots: { bottom: [number, number, number]; top: [number, number, number] };
   roof: { pitchDeg: number; overhang: number; outer: Rect; plateY: number; ridge: 'x' | 'z' };

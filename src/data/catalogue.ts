@@ -10,10 +10,10 @@ export type Category = 'Living' | 'Dining' | 'Bedroom' | 'Kitchen' | 'Bathroom' 
 /** What a surface is made of; decides texture, sheen and shininess. */
 export type Surface =
   | 'plain' | 'wood' | 'velvet' | 'fabric' | 'paint' | 'gloss' | 'metal' | 'plastic' | 'ceramic' | 'leather'
-  | 'lvt' | 'carpet' | 'brick' | 'roof' | 'plaster' | 'tiles' | 'quartz' | 'grass' | 'gravel' | 'paving' | 'bark' | 'tarmac' | 'fence';
+  | 'lvt' | 'carpet' | 'brick' | 'roof' | 'plaster' | 'tiles' | 'quartz' | 'grass' | 'gravel' | 'paving' | 'bark' | 'tarmac' | 'fence' | 'stripes';
 
 export const SURFACE_LABELS: [Surface, string][] = [
-  ['wood', 'Wood'], ['velvet', 'Velvet'], ['fabric', 'Fabric'], ['leather', 'Leather'], ['paint', 'Painted'],
+  ['wood', 'Wood'], ['velvet', 'Velvet'], ['fabric', 'Fabric'], ['stripes', 'Striped fabric'], ['leather', 'Leather'], ['paint', 'Painted'],
   ['gloss', 'Gloss'], ['metal', 'Metal'], ['plastic', 'Plastic'], ['ceramic', 'Ceramic'], ['plain', 'Matt'],
 ];
 
@@ -33,7 +33,7 @@ export interface CatalogueEntry {
 const TEXTURED: Partial<Record<Surface, () => T.SurfaceTex>> = {
   wood: T.woodGrain, velvet: T.weave, fabric: T.weave, lvt: T.lvt, carpet: T.carpet, brick: T.brick, roof: T.roofTiles,
   tiles: T.ceramicTiles, quartz: T.quartz, grass: T.grass, gravel: T.gravel, paving: T.paving,
-  bark: T.bark, tarmac: T.tarmac, fence: T.fenceBoards,
+  bark: T.bark, tarmac: T.tarmac, fence: T.fenceBoards, stripes: T.stripes,
 };
 // Textures that carry their own colour (the material colour only tints them slightly).
 const SELF_COLOURED = new Set<Surface>(['lvt', 'carpet', 'brick', 'roof', 'grass', 'gravel', 'paving', 'bark', 'tarmac', 'fence']);
@@ -52,7 +52,7 @@ export function mat(color: string, opts: { opacity?: number; rough?: number; met
     depthWrite: opacity >= 1,
   };
   const rough: Partial<Record<Surface, number>> = {
-    wood: 0.62, velvet: 0.92, fabric: 0.95, paint: 0.6, gloss: 0.22, metal: 0.35, plastic: 0.38, ceramic: 0.1, leather: 0.48,
+    wood: 0.62, velvet: 0.92, fabric: 0.95, stripes: 0.95, paint: 0.6, gloss: 0.22, metal: 0.35, plastic: 0.38, ceramic: 0.1, leather: 0.48,
     lvt: 0.5, carpet: 1, brick: 0.92, roof: 0.75, plaster: 0.92, tiles: 0.18, quartz: 0.3, grass: 1, gravel: 0.95, paving: 0.9, bark: 1, tarmac: 0.95, fence: 0.9,
   };
   base.roughness = opts.rough ?? rough[kind] ?? 0.85;
@@ -180,7 +180,7 @@ function chair(g: Builder, w: number, d: number, h: number, c: string) {
 
 function bed(g: Builder, w: number, d: number, h: number, c: string) {
   const frameH = 0.32;
-  const linen = mat('#f5f4f0', { kind: 'fabric' });
+  const linen = mat('#f7f2e9', { kind: 'fabric' });
   g.soft(0, 0.04, 0.02, w, frameH - 0.04, d - 0.04, c, 0.03); // upholstered base
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.box(sx * (w / 2 - 0.06), 0, sz * (d / 2 - 0.08), 0.05, 0.04, 0.05, '#2a2a2a');
   g.soft(0, frameH, 0.04, w - 0.05, 0.22, d - 0.1, linen, 0.06); // mattress
@@ -340,6 +340,40 @@ export const catalogue: CatalogueEntry[] = [
       g.box(w * 0.35, h * 0.7, -d * 0.2, 0.015, 0.02, d * 0.45, '#cfcfcf');
       g.box(0, h * 0.7, 0, w, 0.004, d, mat('#ffffff', { opacity: 0.18, rough: 0.05 }));
     } },
+  { key: 'curtains', label: 'Curtains (open)', cat: 'Living', w: 2.6, d: 0.12, h: 2.3, color: '#d8c9ae', surface: 'fabric', build: (g, w, d, h, c) => {
+      const rod = g.cyl(0, h + 0.02, 0, 0.014, 0.014, w + 0.2, mat('#1c1c1c', { kind: 'metal' }), 10);
+      rod.rotation.z = Math.PI / 2;
+      rod.position.y = h + 0.04;
+      for (const sx of [-1, 1]) g.sphere(sx * (w / 2 + 0.11), h + 0.02, 0, 0.025, 0.025, 0.025, mat('#1c1c1c', { kind: 'metal' }));
+      const panelW = Math.min(0.55, w * 0.22);
+      for (const sx of [-1, 1]) {
+        const geo = new THREE.PlaneGeometry(panelW, h - 0.02, 28, 6);
+        const pos = geo.getAttribute('position') as THREE.BufferAttribute;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          pos.setZ(i, Math.sin((x / panelW) * Math.PI * 9) * 0.035);
+        }
+        geo.computeVertexNormals();
+        const m = new THREE.Mesh(geo, mat(c, { kind: 'fabric' }));
+        (m.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
+        m.position.set(sx * (w / 2 - panelW / 2), (h - 0.02) / 2, 0);
+        m.castShadow = m.receiveShadow = true;
+        g.g.add(m);
+      }
+    } },
+  { key: 'romanblind', label: 'Roman blind (raised)', cat: 'Bedroom', w: 1.2, d: 0.05, h: 0.4, elev: 1.72, color: '#e6dccb', surface: 'stripes', build: (g, w, d, h, c) => {
+      const folds = 4;
+      for (let i = 0; i < folds; i++) {
+        const fh = h / folds;
+        g.soft(0, i * fh, d / 2 - 0.02 - (i % 2) * 0.012, w, fh + 0.01, 0.04 + (i % 2) * 0.015, c, 0.018);
+      }
+    } },
+  { key: 'pendant', label: 'Pendant light', cat: 'Living', w: 0.2, d: 0.2, h: 0.6, elev: 1.8, color: '#f6f3ec', build: (g, w, d, h, c) => {
+      g.cyl(0, h - 0.02, 0, 0.05, 0.05, 0.02, mat('#f4f4f2', { kind: 'paint' }), 20);
+      g.cyl(0, 0.28, 0, 0.003, 0.003, h - 0.3, '#eeeeee', 6);
+      const shadeM = new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, emissive: new THREE.Color('#fff1d6'), emissiveIntensity: 0.25, side: THREE.DoubleSide });
+      g.cyl(0, 0, 0, w / 2, w / 2, 0.28, shadeM, 28).castShadow = false;
+    } },
   { key: 'radiator', label: 'Radiator', cat: 'Living', w: 1.0, d: 0.1, h: 0.6, elev: 0.15, color: WHITE, surface: 'paint', build: (g, w, d, h, c) => {
       for (let x = -w / 2 + 0.03; x < w / 2; x += 0.06) g.box(x, 0, 0, 0.045, h, d, c);
     } },
@@ -359,6 +393,36 @@ export const catalogue: CatalogueEntry[] = [
     } },
 
   // ---------- Bedroom ----------
+  { key: 'stripebed', label: 'Striped upholstered bed', cat: 'Bedroom', w: 1.4, d: 2.05, h: 1.15, color: '#a3a98d', surface: 'stripes', build: (g, w, d, h, c) => {
+      const frameH = 0.32;
+      const linen = mat('#f7f2e9', { kind: 'fabric' });
+      g.soft(0, 0.05, 0.02, w, frameH - 0.05, d - 0.04, c, 0.03);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.cyl(sx * (w / 2 - 0.07), 0, sz * (d / 2 - 0.09), 0.025, 0.02, 0.05, mat('#3a2c22', { kind: 'wood' }), 10);
+      g.soft(0, frameH, 0.04, w - 0.05, 0.22, d - 0.1, linen, 0.06);
+      // curved, piped headboard
+      const hb = new THREE.Shape();
+      const hw = w / 2 + 0.03, hh = Math.max(h, 0.9);
+      hb.moveTo(-hw, 0); hb.lineTo(-hw, hh - 0.18);
+      hb.bezierCurveTo(-hw, hh - 0.02, -hw * 0.55, hh - 0.08, 0, hh);
+      hb.bezierCurveTo(hw * 0.55, hh - 0.08, hw, hh - 0.02, hw, hh - 0.18);
+      hb.lineTo(hw, 0); hb.lineTo(-hw, 0);
+      const hg = new THREE.ExtrudeGeometry(hb, { depth: 0.08, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 3, curveSegments: 16 });
+      const head = new THREE.Mesh(hg, g.m(c));
+      head.position.set(0, 0, -d / 2);
+      head.castShadow = head.receiveShadow = true;
+      g.g.add(head);
+      const pillows = w > 1.2 ? 2 : 1;
+      const pw = (w - 0.2) / pillows - 0.05;
+      for (let i = 0; i < pillows; i++) {
+        const x = -w / 2 + 0.1 + pw / 2 + i * (pw + 0.05) + 0.025;
+        const p = g.soft(x, frameH + 0.21, -d / 2 + 0.34, pw, 0.15, 0.42, linen, 0.07);
+        p.rotation.x = -0.3;
+        const p2 = g.soft(x, frameH + 0.26, -d / 2 + 0.5, pw * 0.92, 0.12, 0.36, mat('#a7ad93', { kind: 'velvet' }), 0.06);
+        p2.rotation.x = -0.2;
+      }
+      g.soft(0, frameH + 0.2, 0.24, w + 0.03, 0.08, d * 0.62, linen, 0.035);
+      g.soft(0, frameH + 0.27, 0.62, w + 0.05, 0.03, 0.45, mat('#cfc6b4', { kind: 'fabric' }), 0.012);
+    } },
   { key: 'double', label: 'Double bed', cat: 'Bedroom', w: 1.4, d: 2.0, h: 1.0, color: '#9c8a7a', surface: 'fabric', build: bed },
   { key: 'king', label: 'King bed', cat: 'Bedroom', w: 1.6, d: 2.1, h: 1.1, color: '#9c8a7a', surface: 'fabric', build: bed },
   { key: 'single', label: 'Single bed', cat: 'Bedroom', w: 0.95, d: 2.0, h: 0.9, color: '#9c8a7a', surface: 'fabric', build: bed },
@@ -412,20 +476,77 @@ export const catalogue: CatalogueEntry[] = [
       door.rotation.x = Math.PI / 2;
       door.position.y = h * 0.42;
     } },
+  { key: 'drawerunit', label: 'Drawer unit', cat: 'Kitchen', w: 0.6, d: 0.6, h: 0.91, color: '#dfe3e6', surface: 'paint', build: (g, w, d, h, c) => {
+      g.box(0, 0, -0.02, w - 0.02, 0.1, d - 0.08, '#1d1d1d');
+      const body = h - 0.14;
+      const rows = [0.3, 0.3, 0.4];
+      let y = 0.1;
+      for (const r of rows) {
+        const fh = body * r - 0.004;
+        g.box(0, y, d / 2 - 0.035, w - 0.006, fh, 0.02, c);
+        g.box(0, y + fh * 0.75, d / 2 - 0.015, Math.min(0.32, w * 0.6), 0.016, 0.02, '#1f1f1f');
+        y += body * r;
+      }
+      g.box(0, 0.1, -0.03, w - 0.02, body, d - 0.08, c);
+      g.box(0, h - 0.04, 0, w, 0.04, d, mat('#e4e2dd', { kind: 'quartz' }));
+    } },
+  { key: 'hood', label: 'Cooker hood', cat: 'Kitchen', w: 0.6, d: 0.33, h: 0.3, elev: 1.87, color: '#dfe3e6', surface: 'paint', build: (g, w, d, h, c) => {
+      g.box(0, 0.04, 0, w, h - 0.04, d, c);
+      g.box(0, 0, 0.02, w - 0.04, 0.04, d - 0.04, mat('#9a9ea2', { kind: 'metal' }));
+      g.box(0, h * 0.45, d / 2 + 0.006, w * 0.55, 0.016, 0.02, '#1f1f1f');
+    } },
+  { key: 'panrail', label: 'Pan rail', cat: 'Kitchen', w: 0.6, d: 0.1, h: 0.35, elev: 1.2, color: '#1b1b1b', surface: 'metal', build: (g, w, d, h, c) => {
+      const bar = g.cyl(0, h - 0.02, 0, 0.012, 0.012, w, c, 10);
+      bar.rotation.z = Math.PI / 2;
+      bar.position.set(0, h - 0.02, 0.06);
+      for (const sx of [-1, 1]) g.box(sx * w / 2, h - 0.04, 0.03, 0.03, 0.04, 0.06, c);
+      const pan = mat('#2c3b33', { kind: 'metal', rough: 0.5 });
+      for (let i = 0; i < 3; i++) {
+        const x = -w / 2 + 0.12 + i * (w - 0.24) / 2;
+        g.box(x, h * 0.35, 0.065, 0.02, h * 0.45, 0.02, c);
+        const p = g.cyl(x, 0, 0.07, 0.11 - i * 0.012, 0.1 - i * 0.012, 0.05, pan, 24);
+        p.rotation.x = Math.PI / 2;
+        p.position.y = h * 0.2;
+      }
+    } },
+  { key: 'venetian', label: 'Venetian blind', cat: 'Kitchen', w: 1.0, d: 0.05, h: 0.55, elev: 1.55, color: '#f4f2ee', surface: 'paint', build: (g, w, d, h, c) => {
+      g.box(0, h - 0.04, 0, w, 0.04, 0.05, c);
+      for (let y = 0.02; y < h - 0.05; y += 0.03) {
+        const sl = g.box(0, y, 0, w - 0.02, 0.004, 0.05, c);
+        sl.rotation.x = 0.35;
+      }
+      for (const sx of [-0.3, 0.3]) g.box(sx * w, 0, 0.026, 0.012, h, 0.002, '#555555');
+    } },
   { key: 'island', label: 'Kitchen island', cat: 'Kitchen', w: 1.6, d: 0.9, h: 0.91, color: '#4c5a67', surface: 'paint', build: kitchenBase },
   { key: 'bin', label: 'Kitchen bin', cat: 'Kitchen', w: 0.35, d: 0.3, h: 0.7, color: STEEL, surface: 'metal', build: (g, w, d, h, c) => g.box(0, 0, 0, w, h, d, mat(c, { rough: 0.3, metal: 0.6 })) },
 
   // ---------- Bathroom ----------
   { key: 'toilet', label: 'Toilet', cat: 'Bathroom', w: 0.38, d: 0.68, h: 0.8, color: '#ffffff', surface: 'ceramic', build: (g, w, d, h, c) => {
-      g.box(0, 0, -d / 2 + 0.09, w, h, 0.18, c);
-      const bowl = g.cyl(0, 0, 0.08, w / 2, w * 0.38, 0.4, c);
-      bowl.scale.z = 1.35;
-      g.box(0, 0.4, 0.06, w * 0.95, 0.03, d - 0.22, '#f4f4f4');
+      // close-coupled WC: rounded cistern, flush button, tapered pan, seat and lid
+      g.soft(0, 0.4, -d / 2 + 0.1, w, h - 0.4, 0.18, c, 0.035);
+      g.cyl(0, h, -d / 2 + 0.1, 0.022, 0.022, 0.006, mat('#d8dbde', { kind: 'metal', rough: 0.2 }), 16);
+      const prof = [[0.0, 0], [0.12, 0], [0.14, 0.12], [0.17, 0.3], [0.19, 0.38], [0.18, 0.4], [0.0, 0.4]].map(([r, y]) => new THREE.Vector2(r, y));
+      const pan = new THREE.Mesh(new THREE.LatheGeometry(prof, 32), g.m(c));
+      pan.scale.set(w / 0.38, 1, 1.45);
+      pan.position.set(0, 0, 0.06);
+      pan.castShadow = pan.receiveShadow = true;
+      g.g.add(pan);
+      const seat = g.cyl(0, 0.4, 0.06, 0.185, 0.185, 0.035, mat('#f7f7f7', { kind: 'plastic', rough: 0.25 }), 32);
+      seat.scale.set(w / 0.38, 1, 1.42);
     } },
   { key: 'basin', label: 'Basin', cat: 'Bathroom', w: 0.55, d: 0.45, h: 0.85, color: '#ffffff', surface: 'ceramic', build: (g, w, d, h, c) => {
-      g.cyl(0, 0, -d * 0.15, 0.09, 0.11, h - 0.15, c, 16);
-      g.box(0, h - 0.15, 0, w, 0.15, d, c);
-      g.cyl(0, h - 0.005, -d / 2 + 0.06, 0.012, 0.012, 0.15, mat(STEEL, { rough: 0.3, metal: 0.7 }), 8);
+      g.soft(0, 0, -d * 0.2, 0.18, h - 0.14, 0.18, c, 0.06); // pedestal
+      g.soft(0, h - 0.15, 0, w, 0.15, d, c, 0.03);
+      const bowl = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat('#eef0f1', { kind: 'ceramic' }));
+      bowl.scale.set(w * 0.36, 0.11, d * 0.34);
+      bowl.position.set(0, h + 0.002, 0.03);
+      (bowl.material as THREE.MeshStandardMaterial).side = THREE.BackSide;
+      g.g.add(bowl);
+      const chrome = mat('#dfe2e4', { kind: 'metal', rough: 0.15 });
+      g.cyl(0, h, -d / 2 + 0.07, 0.016, 0.02, 0.14, chrome, 16);
+      const spout = g.cyl(0, h + 0.12, -d / 2 + 0.11, 0.011, 0.011, 0.09, chrome, 12);
+      spout.rotation.x = Math.PI / 2;
+      spout.position.set(0, h + 0.13, -d / 2 + 0.12);
     } },
   { key: 'vanity', label: 'Vanity unit', cat: 'Bathroom', w: 0.6, d: 0.45, h: 0.85, color: '#7d8b8e', surface: 'paint', build: (g, w, d, h, c) => {
       cabinet(g, w, d, h - 0.12, c, 2);

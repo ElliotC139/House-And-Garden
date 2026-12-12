@@ -248,6 +248,56 @@ export function buildHouse(def: HouseDef): HouseScene {
     });
   }
 
+  // ---------- bannisters ----------
+  {
+    const paint = mat('#f7f6f2', { kind: 'paint', rough: 0.35 });
+    const railH = 0.9;
+    for (const b of def.balustrades) {
+      const base = def.levels[b.level].y;
+      const [ax, az] = b.a, [bx, bz] = b.b;
+      const len = Math.hypot(bx - ax, bz - az);
+      const n = Math.max(2, Math.round(len / 0.12));
+      const rail = new THREE.Vector3(bx - ax, b.yb - b.ya, bz - az);
+      // handrail
+      const hr = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.05, rail.length()), paint));
+      hr.position.set((ax + bx) / 2, base + (b.ya + b.yb) / 2 + railH, (az + bz) / 2);
+      hr.lookAt(new THREE.Vector3(bx, base + b.yb + railH, bz));
+      levels[b.level].add(hr);
+      obstacles.push(hr);
+      // base rail on flat landings
+      if (b.ya === b.yb) {
+        const br = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, len), paint));
+        br.position.set((ax + bx) / 2, base + b.ya + 0.025, (az + bz) / 2);
+        br.lookAt(new THREE.Vector3(bx, base + b.ya + 0.025, bz));
+        levels[b.level].add(br);
+      }
+      // spindles
+      for (let i = 1; i < n; i++) {
+        const t = i / n;
+        const y0 = b.ya + (b.yb - b.ya) * t;
+        const sp = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.032, railH - 0.03, 0.032), paint));
+        sp.position.set(ax + (bx - ax) * t, base + y0 + (railH - 0.03) / 2, az + (bz - az) * t);
+        levels[b.level].add(sp);
+        obstacles.push(sp);
+      }
+      // newel posts with a cap
+      for (const [use, x, z, y] of [[b.newelA, ax, az, b.ya], [b.newelB, bx, bz, b.yb]] as const) {
+        if (!use) continue;
+        const post = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.09, railH + 0.15, 0.09), paint));
+        post.position.set(x, base + y + (railH + 0.15) / 2 - (b.level === 0 ? y : 0), z);
+        if (b.level === 0) {
+          post.scale.y = (railH + 0.15 + y) / (railH + 0.15);
+          post.position.y = base + (railH + 0.15 + y) / 2;
+        }
+        levels[b.level].add(post);
+        obstacles.push(post);
+        const cap = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 0.12), paint));
+        cap.position.set(x, base + y + railH + 0.17, z);
+        levels[b.level].add(cap);
+      }
+    }
+  }
+
   // ---------- roof ----------
   addRoof(roof, def.roof.outer, def.roof.pitchDeg, def.roof.overhang, def.roof.plateY, mat(F.roof, { kind: 'roof' }), brickM);
   {
@@ -299,7 +349,8 @@ export function buildHouse(def: HouseDef): HouseScene {
     // Hint of their front and back windows
     for (const zz of [z - 0.01, z + d + 0.01]) {
       for (const [y0, y1] of [[1.0, 2.1], [3.55, 4.75]]) {
-        const win = boxAt(x + w * 0.25, y0, zz - 0.01, x + w * 0.55, y1, zz + 0.01, mat(F.windowOut));
+        const win = boxAt(x + w * 0.25, y0, zz - 0.012, x + w * 0.55, y1, zz + 0.012, mat(F.windowOut, { kind: 'plastic' }));
+        neighbours.add(boxAt(x + w * 0.25 + 0.06, y0 + 0.06, zz - 0.02, x + w * 0.55 - 0.06, y1 - 0.06, zz + 0.02, mat('#3d4954', { rough: 0.05, metal: 0.4 })));
         neighbours.add(win);
       }
     }
@@ -422,8 +473,9 @@ function addOpening(
   const leaves = o.kind === 'french' ? 2 : 1;
   const lw = width / leaves;
   for (let i = 0; i < leaves; i++) {
-    const hinge = i === 0 ? s0 : s1;
-    const sign = i === 0 ? 1 : -1;
+    const flipHinge = leaves === 1 && o.hinge === 'to';
+    const hinge = (i === 0) !== flipHinge ? s0 : s1;
+    const sign = (i === 0) !== flipHinge ? 1 : -1;
     let side = o.kind === 'french' ? out : -out;
     if (o.into) {
       const mid = at((s0 + s1) / 2, 0, 0);
@@ -434,6 +486,17 @@ function addOpening(
     const panel = new THREE.Mesh(new THREE.BoxGeometry(0.045, head - 0.01, lw - 0.02), mat(colour, { kind: o.kind === 'frontdoor' ? 'gloss' : 'paint', rough: 0.4 }));
     panel.position.set(0, (head - 0.01) / 2, (sign * (lw - 0.02)) / 2);
     shadowed(panel);
+    if (o.kind !== 'french') {
+      for (const side of [-1, 1]) {
+        const lever = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.018, 0.018), mat('#c9ccce', { kind: 'metal', rough: 0.25 }));
+        lever.position.set(side * 0.045, 1.02, sign * (lw - 0.09));
+        leaf.add(lever);
+        const rose = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.01, 16), mat('#c9ccce', { kind: 'metal', rough: 0.25 }));
+        rose.rotation.z = Math.PI / 2;
+        rose.position.set(side * 0.027, 1.02, sign * (lw - 0.06));
+        leaf.add(rose);
+      }
+    }
     addEdges(panel);
     leaf.add(panel);
     if (o.kind === 'french') {
@@ -459,6 +522,17 @@ function addOpening(
     obstacles.push(panel);
   }
   for (const [fm, off] of frames) add(new THREE.Mesh(new THREE.BoxGeometry(width + 0.1, 0.05, w.external ? fd : w.t + 0.02), fm), (s0 + s1) / 2, head + 0.025, off);
+  // Architraves: moulded trim round internal door openings, on both faces of the wall.
+  if (!w.external) {
+    const trimM = mat('#f7f6f2', { kind: 'paint', rough: 0.4 });
+    for (const side of [-1, 1]) {
+      const off = side * (w.t / 2 + 0.008);
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.07, head + 0.07, 0.016), trimM), s0 - 0.035, (head + 0.07) / 2, off);
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.07, head + 0.07, 0.016), trimM), s1 + 0.035, (head + 0.07) / 2, off);
+      add(new THREE.Mesh(new THREE.BoxGeometry(width + 0.14, 0.07, 0.016), trimM), (s0 + s1) / 2, head + 0.035, off);
+    }
+  }
+
 }
 
 function buildFence(f: Fence, obstacles: THREE.Object3D[]): THREE.Group {
