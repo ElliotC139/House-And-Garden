@@ -17,7 +17,20 @@ export interface HouseScene {
   groundY: (x: number, z: number, level: number) => number;
   bounds: THREE.Box3; // whole plot
   houseBounds: THREE.Box3;
+  doors: Door[];
 }
+
+/** A door leaf that swings between closed (in the wall) and open (90°). */
+export interface Door {
+  leaf: THREE.Group;
+  closedRot: number;
+  openRot: number;
+  closedPos: THREE.Vector3;
+  openPos: THREE.Vector3;
+  centre: THREE.Vector3; // middle of the doorway, at floor level
+  t: number; // 0 closed … 1 open
+}
+let DOORS: Door[] = [];
 
 const CUT = '#3b3b3b'; // tops of cut walls in plan and dollhouse views
 
@@ -72,6 +85,7 @@ function boxAt(x0: number, y0: number, z0: number, x1: number, y1: number, z1: n
 }
 
 export function buildHouse(def: HouseDef): HouseScene {
+  DOORS = [];
   const F = def.finishes;
   const root = new THREE.Group();
   const levels = def.levels.map(() => new THREE.Group());
@@ -234,7 +248,8 @@ export function buildHouse(def: HouseDef): HouseScene {
       const top = y0 + (i + 1) * rise;
       const cz = poly.reduce((a, p) => a + p[1], 0) / poly.length;
       const solid = s.solidBeforeZ !== undefined && cz < s.solidBeforeZ;
-      const bottom = solid ? y0 : Math.max(y0, top - 0.22);
+      // Over the under-stairs cupboard the stair is boxed in down to the cupboard ceiling.
+      const bottom = solid ? y0 : Math.max(y0, Math.min(top - 0.22, y0 + 1.86));
       const shape = new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z)));
       const geo = new THREE.ExtrudeGeometry(shape, { depth: top - bottom, bevelEnabled: false });
       const m = shadowed(new THREE.Mesh(geo, i % 2 ? carpet : carpetDark));
@@ -404,7 +419,7 @@ export function buildHouse(def: HouseDef): HouseScene {
   const houseBounds = new THREE.Box3(new THREE.Vector3(outer[0], 0, outer[1]), new THREE.Vector3(outer[0] + outer[2], def.roof.plateY, outer[1] + outer[3]));
   bounds.union(houseBounds);
 
-  return { root, levels, roof, garden, fittings, neighbours, labels, walkables, obstacles, groundY, bounds, houseBounds };
+  return { root, levels, roof, garden, fittings, neighbours, labels, walkables, obstacles, groundY, bounds, houseBounds, doors: DOORS };
 }
 
 /** A pitched roof with its ridge along x, gable ends filled with brick. */
@@ -516,10 +531,46 @@ function addOpening(
         leaf.add(groove);
       }
     }
-    leaf.position.copy(at(hinge + sign * 0.03, 0, side * (w.t / 2)));
-    leaf.rotation.y = sign * side > 0 ? -ang : Math.PI - ang;
+    const openPos = at(hinge + sign * 0.03, 0, side * (w.t / 2));
+    const openRot = sign * side > 0 ? -ang : Math.PI - ang;
+    const closedRot = Math.atan2(dx, dz);
+    const closedPos = at(hinge + sign * 0.03, 0, 0);
+    // Things hung on the room side of the door (shoe rack, coat pegs)
+    if (o.decor) {
+      const n = new THREE.Vector2(-Math.sin(ang) * side, Math.cos(ang) * side);
+      const sx = Math.cos(closedRot) * n.x - Math.sin(closedRot) * n.y > 0 ? 1 : -1;
+      const zc = (sign * (lw - 0.02)) / 2;
+      if (o.decor === 'shoes') {
+        const wire = mat('#f2f2f2', { kind: 'metal', rough: 0.3 });
+        const shoeCols = ['#2b2b2b', '#e8e2d8', '#3a3f46', '#b9a58a', '#1d1d1d', '#d9d4cc'];
+        for (let r = 0; r < 6; r++) {
+          const yy = 0.35 + r * 0.25;
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.012, lw - 0.16), wire);
+          bar.position.set(sx * 0.09, yy, zc);
+          leaf.add(bar);
+          for (let k = 0; k < 3; k++) {
+            const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.26, 0.09), mat(shoeCols[(r * 3 + k) % shoeCols.length], { kind: 'fabric' }));
+            shoe.position.set(sx * 0.1, yy + 0.08, zc + (k - 1) * (lw - 0.25) / 3);
+            shoe.rotation.x = 0.25;
+            leaf.add(shoe);
+          }
+        }
+      } else {
+        const peg = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.4), mat('#c9ccce', { kind: 'metal' }));
+        peg.position.set(sx * 0.04, 1.75, zc);
+        leaf.add(peg);
+        const robe = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.95, 0.42), mat('#2f3a4a', { kind: 'fabric' }));
+        robe.position.set(sx * 0.08, 1.25, zc - 0.05);
+        leaf.add(robe);
+        const robe2 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.8, 0.36), mat('#9fb6cf', { kind: 'fabric' }));
+        robe2.position.set(sx * 0.13, 1.3, zc + 0.08);
+        leaf.add(robe2);
+      }
+    }
+    leaf.position.copy(openPos);
+    leaf.rotation.y = openRot;
     g.add(leaf);
-    obstacles.push(panel);
+    DOORS.push({ leaf, closedRot, openRot, closedPos, openPos, centre: at((s0 + s1) / 2, 0, 0), t: 1 });
   }
   for (const [fm, off] of frames) add(new THREE.Mesh(new THREE.BoxGeometry(width + 0.1, 0.05, w.external ? fd : w.t + 0.02), fm), (s0 + s1) / 2, head + 0.025, off);
   // Architraves: moulded trim round internal door openings, on both faces of the wall.

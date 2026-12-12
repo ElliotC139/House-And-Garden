@@ -3,7 +3,7 @@ import type { Viewer } from './viewer';
 
 const EYE = 1.6;
 const SPEED = 1.5; // m/s
-const RADIUS = 0.25;
+const RADIUS = 0.32;
 
 /**
  * First-person, Street View style: drag to look around, tap the floor to

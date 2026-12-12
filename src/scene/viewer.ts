@@ -88,7 +88,7 @@ export class Viewer {
     configureTextures(this.renderer, mobile);
 
     this.persp = new THREE.PerspectiveCamera(60, 1, 0.05, 400);
-    this.walkCam = new THREE.PerspectiveCamera(70, 1, 0.05, 400);
+    this.walkCam = new THREE.PerspectiveCamera(70, 1, 0.1, 400);
     this.ortho = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 400);
     this.ortho.layers.enable(1); // outlines only in the plan view
 
@@ -644,6 +644,29 @@ export class Viewer {
     this.dirty = true;
   }
 
+  /** Doors stand open in the plan and 3D views; when walking they open as you reach them and close behind you. */
+  private animateDoors(dt: number): boolean {
+    let moving = false;
+    const p = this.walker.pos;
+    for (const d of this.house.doors) {
+      let target = 1;
+      if (this.mode === 'walk') {
+        const dy = Math.abs(d.centre.y - p.y);
+        const dist = Math.hypot(d.centre.x - p.x, d.centre.z - p.z);
+        target = dy < 1.2 && dist < 1.4 ? 1 : 0;
+      }
+      if (d.t === target) continue;
+      d.t = target > d.t ? Math.min(target, d.t + dt * 2.2) : Math.max(target, d.t - dt * 1.6);
+      const e = d.t * d.t * (3 - 2 * d.t);
+      let diff = d.openRot - d.closedRot;
+      diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+      d.leaf.rotation.y = d.closedRot + diff * e;
+      d.leaf.position.lerpVectors(d.closedPos, d.openPos, e);
+      moving = true;
+    }
+    return moving;
+  }
+
   // ---------- frame loop ----------
   private loop(t: number) {
     requestAnimationFrame((tt) => this.loop(tt));
@@ -657,6 +680,7 @@ export class Viewer {
       }
     } else if (this.mode === 'orbit') need = this.orbit.update() || need;
     else need = this.plan.update() || need;
+    if (this.animateDoors(dt)) need = true;
     if (!need) return;
     this.dirty = false;
     if (this.selected) this.updateSelection();

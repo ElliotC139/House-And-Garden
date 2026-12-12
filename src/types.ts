@@ -20,6 +20,8 @@ export interface Opening {
   into?: [x: number, z: number];
   /** For doors: which end the hinges are at ('from' is the default). */
   hinge?: 'from' | 'to';
+  /** Something hung on the room side of the door. */
+  decor?: 'shoes' | 'coats';
 }
 
 export interface Wall {

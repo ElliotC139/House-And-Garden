@@ -134,6 +134,18 @@ export class Builder {
   }
 }
 
+/** A picture frame with a mount and printed artwork. */
+function framed(g: Builder, x: number, y: number, w: number, h: number, d: number, c: string, artKind: string, frameKind: Surface = 'paint', mount = 0.05) {
+  g.box(x, y, 0, w, h, d, mat(c, { kind: frameKind, rough: 0.4 }));
+  g.box(x, y + 0.025, d / 2, w - 0.05, h - 0.05, 0.004, '#f5f4f0');
+  const pic = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(0.02, w - 0.05 - mount * 2), Math.max(0.02, h - 0.05 - mount * 2)), new THREE.MeshStandardMaterial({ map: T.art(artKind), roughness: 0.6 }));
+  pic.position.set(x, y + h / 2, d / 2 + 0.004);
+  g.g.add(pic);
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.05, h - 0.05), mat('#ffffff', { opacity: 0.08, rough: 0.02 }));
+  glass.position.set(x, y + h / 2, d / 2 + 0.006);
+  g.g.add(glass);
+}
+
 const GLASS = () => mat('#cfe6ee', { opacity: 0.22, rough: 0.04 });
 const DARK = '#2b2b2b';
 const WHITE = '#f4f4f2';
@@ -296,21 +308,20 @@ export const catalogue: CatalogueEntry[] = [
   { key: 'gallery', label: 'Picture frames (set of 6)', cat: 'Living', w: 1.05, d: 0.03, h: 0.8, elev: 1.25, color: '#1c1c1c', build: (g, w, d, h, c) => {
       const cols = 3, rows = 2, gap = 0.06;
       const fw = (w - gap * (cols - 1)) / cols, fh = (h - gap) / rows;
-      const tones = ['#9a9a9a', '#6f6f6f', '#b5b5b5', '#7f7f7f', '#a6a6a6', '#5f5f5f'];
+      const arts = ['bwcity', 'bwsea', 'bwbridge', 'bwland', 'bwportrait', 'bwcity2'];
       for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) {
         const x = -w / 2 + fw / 2 + k * (fw + gap);
         const hh = fh * (k === 1 ? 1 : 0.86);
         const y = r * (fh + gap) + (fh - hh) / 2;
-        g.box(x, y, 0, fw, hh, d, mat(c, { kind: 'paint', rough: 0.4 }));
-        g.box(x, y + 0.03, d / 2, fw - 0.06, hh - 0.06, 0.004, '#f6f5f1');
-        g.box(x, y + 0.08, d / 2 + 0.002, fw - 0.16, hh - 0.16, 0.004, tones[(r * cols + k) % tones.length]);
+        framed(g, x, y, fw, hh, d, c, arts[(r * cols + k) % arts.length]);
       }
     } },
-  { key: 'picture', label: 'Framed picture', cat: 'Living', w: 0.6, d: 0.03, h: 0.8, elev: 1.3, color: '#2b6cb0', build: (g, w, d, h, c) => {
-      g.box(0, 0, 0, w, h, d, mat('#151515', { kind: 'paint', rough: 0.4 }));
-      g.box(0, 0.04, d / 2, w - 0.08, h - 0.08, 0.004, '#f2f1ed');
-      g.box(0, 0.1, d / 2 + 0.002, w - 0.2, h - 0.2, 0.004, c);
-    } },
+  { key: 'picture', label: 'Framed picture', cat: 'Living', w: 0.6, d: 0.03, h: 0.8, elev: 1.3, color: '#151515', build: (g, w, d, h, c) => framed(g, 0, 0, w, h, d, c, 'bwland') },
+  { key: 'print_sea', label: 'Print: black and white sea', cat: 'Living', w: 0.45, d: 0.03, h: 0.55, elev: 1.4, color: '#151515', build: (g, w, d, h, c) => framed(g, 0, 0, w, h, d, c, 'bwsea') },
+  { key: 'print_people', label: 'Print: figures', cat: 'Living', w: 0.3, d: 0.025, h: 0.38, elev: 1.2, color: '#151515', build: (g, w, d, h, c) => framed(g, 0, 0, w, h, d, c, 'bwpeople') },
+  { key: 'print_disco', label: 'Print: Kitchen Disco', cat: 'Kitchen', w: 0.42, d: 0.025, h: 0.55, elev: 1.15, color: '#c9a961', build: (g, w, d, h, c) => framed(g, 0, 0, w, h, d, c, 'disco', 'metal') },
+  { key: 'print_redhair', label: 'Print: red-haired woman', cat: 'Bedroom', w: 0.5, d: 0.025, h: 0.7, elev: 0.55, color: '#a8d8c4', build: (g, w, d, h, c) => framed(g, 0, 0, w, h, d, c, 'redhair') },
+  { key: 'print_shirt', label: 'Framed signed shirt', cat: 'Living', w: 0.65, d: 0.05, h: 0.85, elev: 1.3, color: '#121212', build: (g, w, d, h, c) => framed(g, 0, 0, w, h, d, c, 'shirt', 'paint', 0.02) },
   { key: 'tablelamp', label: 'Table lamp', cat: 'Living', w: 0.28, d: 0.28, h: 0.45, elev: 0.55, color: '#efe6d2', build: (g, w, d, h, c) => {
       g.sphere(0, 0, 0, w * 0.32, h * 0.25, d * 0.32, mat('#d8d4cc', { kind: 'ceramic' }));
       g.cyl(0, h * 0.45, 0, 0.008, 0.008, h * 0.15, '#999999', 8);
@@ -373,6 +384,168 @@ export const catalogue: CatalogueEntry[] = [
       g.cyl(0, 0.28, 0, 0.003, 0.003, h - 0.3, '#eeeeee', 6);
       const shadeM = new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, emissive: new THREE.Color('#fff1d6'), emissiveIntensity: 0.25, side: THREE.DoubleSide });
       g.cyl(0, 0, 0, w / 2, w / 2, 0.28, shadeM, 28).castShadow = false;
+    } },
+  { key: 'lsofa', label: 'L-shaped sofa', cat: 'Living', w: 2.0, d: 1.7, h: 0.85, color: '#56703a', surface: 'velvet', build: (g, w, d, h, c) => {
+      // main run along the back (local -z), the L returns forward at the right-hand end (local +x)
+      const main = subGroup(g, 0, 0, -d / 2 + 0.475);
+      sofa(new Builder(main, g.surface), w, 0.95, h, c);
+      const ret = subGroup(g, w / 2 - 0.475, 0, 0.475);
+      ret.rotation.y = -Math.PI / 2;
+      const rb = new Builder(ret, g.surface);
+      const len = d - 0.95;
+      rb.soft(0, 0.1, 0, len, 0.3, 0.95, shade(c, -0.12), 0.04);
+      rb.soft(0, 0.34, 0.03, len - 0.02, 0.15, 0.89, c, 0.06);
+      rb.soft(len / 2 - 0.12, 0.1, 0, 0.24, 0.52, 0.95, shade(c, -0.12), 0.08);
+    } },
+  { key: 'console', label: 'Console table', cat: 'Living', w: 1.0, d: 0.25, h: 0.72, color: '#3b2a20', surface: 'wood', build: (g, w, d, h, c) => {
+      g.box(0, h - 0.03, 0, w, 0.03, d, c);
+      g.legs(w, d, h - 0.03, 0.025, mat('#1a1a1a', { kind: 'metal' }), 0.01);
+      g.box(0, 0.15, 0, w - 0.04, 0.015, d - 0.04, c);
+    } },
+  { key: 'records', label: 'Record storage', cat: 'Living', w: 0.35, d: 0.38, h: 0.6, color: '#3a2c22', surface: 'wood', build: (g, w, d, h, c) => {
+      g.box(0, 0, 0, w, 0.02, d, c); g.box(0, h - 0.02, 0, w, 0.02, d, c);
+      g.box(-w / 2 + 0.01, 0, 0, 0.02, h, d, c); g.box(w / 2 - 0.01, 0, 0, 0.02, h, d, c);
+      g.box(0, h / 2 - 0.01, 0, w, 0.02, d, c);
+      const sleeves = ['#1a1a1a', '#c94f3a', '#e9e2d0', '#335b8a', '#d9a33c', '#2d2d2d', '#7a3d6b', '#f1f1f1'];
+      for (const yb of [0.02, h / 2 + 0.01]) for (let i = 0; i < 16; i++) g.box(-w / 2 + 0.035 + i * ((w - 0.06) / 16), yb, 0, 0.012, h / 2 - 0.05, d - 0.06, sleeves[(i * 3 + (yb > 0.1 ? 1 : 0)) % sleeves.length]);
+    } },
+  { key: 'raisedbed125', label: 'Raised bed 125 × 125 cm', cat: 'Garden', w: 1.25, d: 1.25, h: 0.4, color: '#8f6b4a', surface: 'wood', build: (g, w, d, h, c) => {
+      const t = 0.045;
+      for (let k = 0; k < 2; k++) {
+        const y = k * (h / 2);
+        g.box(0, y, -d / 2 + t / 2, w, h / 2 - 0.004, t, c); g.box(0, y, d / 2 - t / 2, w, h / 2 - 0.004, t, c);
+        g.box(-w / 2 + t / 2, y, 0, t, h / 2 - 0.004, d - 2 * t, c); g.box(w / 2 - t / 2, y, 0, t, h / 2 - 0.004, d - 2 * t, c);
+      }
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.box(sx * (w / 2 - 0.06), 0, sz * (d / 2 - 0.06), 0.07, h + 0.02, 0.07, shade(c, -0.15));
+      g.box(0, h - 0.06, 0, w - 2 * t, 0.05, d - 2 * t, mat('#3d2b1e', { kind: 'bark' }));
+    } },
+  { key: 'wheeliebin', label: 'Wheelie bin', cat: 'Garden', w: 0.58, d: 0.74, h: 1.07, color: '#2a2d2f', surface: 'plastic', build: (g, w, d, h, c) => {
+      const body = g.box(0, 0.05, 0, w * 0.92, h - 0.12, d * 0.9, c);
+      body.scale.x = 1;
+      g.box(0, h - 0.07, -0.02, w, 0.05, d, shade(c, -0.1));
+      for (const sx of [-1, 1]) { const wh = g.cyl(sx * (w / 2 - 0.05), 0, -d / 2 + 0.1, 0.1, 0.1, 0.05, '#111111', 16); wh.rotation.z = Math.PI / 2; wh.position.y = 0.1; }
+      g.box(0, h - 0.18, -d / 2 - 0.02, w * 0.7, 0.04, 0.05, shade(c, -0.15));
+    } },
+  { key: 'airfryer', label: 'Air fryer', cat: 'Kitchen', w: 0.3, d: 0.35, h: 0.33, elev: 0.91, color: '#1d1d1d', surface: 'plastic', build: (g, w, d, h, c) => {
+      g.soft(0, 0, 0, w, h, d, c, 0.05);
+      g.box(0, h * 0.25, d / 2, w * 0.7, h * 0.4, 0.02, shade(c, 0.1));
+      g.box(0, h * 0.75, d / 2 - 0.02, w * 0.5, 0.05, 0.03, '#333333');
+    } },
+  { key: 'juicer', label: 'Juicer', cat: 'Kitchen', w: 0.2, d: 0.22, h: 0.42, elev: 0.91, color: '#b8202a', surface: 'plastic', build: (g, w, d, h, c) => {
+      g.soft(0, 0, 0, w, h * 0.4, d, '#222222', 0.03);
+      g.cyl(0, h * 0.4, 0, w * 0.38, w * 0.42, h * 0.45, mat('#dddddd', { opacity: 0.5, rough: 0.1 }), 20);
+      g.cyl(0, h * 0.85, 0, w * 0.2, w * 0.3, h * 0.15, c, 16);
+    } },
+  { key: 'breadbin', label: 'Bread bin', cat: 'Kitchen', w: 0.42, d: 0.26, h: 0.22, elev: 0.91, color: '#a37b52', surface: 'wood', build: (g, w, d, h, c) => {
+      g.soft(0, 0, 0, w, h, d, c, 0.04);
+      g.box(0, h * 0.55, d / 2, 0.08, 0.02, 0.02, '#1c1c1c');
+    } },
+  { key: 'spicerack', label: 'Spice rack (counter)', cat: 'Kitchen', w: 0.35, d: 0.15, h: 0.24, elev: 0.91, color: '#b88a5e', surface: 'wood', build: (g, w, d, h, c) => {
+      const jar = mat('#e9eef0', { opacity: 0.7, rough: 0.1 });
+      const tops = ['#1b1b1b', '#7a3b2a', '#c79a2b', '#3b5d3a'];
+      for (let r = 0; r < 3; r++) {
+        g.box(0, r * 0.07, -d / 2 + 0.03 + r * 0.04, w, 0.015, 0.05, c);
+        for (let i = 0; i < 6; i++) {
+          g.cyl(-w / 2 + 0.03 + i * (w - 0.06) / 5, r * 0.07 + 0.015, -d / 2 + 0.03 + r * 0.04, 0.018, 0.018, 0.07, jar, 10);
+          g.cyl(-w / 2 + 0.03 + i * (w - 0.06) / 5, r * 0.07 + 0.085, -d / 2 + 0.03 + r * 0.04, 0.019, 0.019, 0.015, tops[(i + r) % 4], 10);
+        }
+      }
+      g.box(-w / 2, 0, 0, 0.012, h, d, c); g.box(w / 2, 0, 0, 0.012, h, d, c);
+    } },
+  { key: 'wallspice', label: 'Spice racks (on fridge side)', cat: 'Kitchen', w: 0.3, d: 0.1, h: 0.9, elev: 1.0, color: '#151515', surface: 'metal', build: (g, w, d, h, c) => {
+      const bottleCols = ['#9b2a1e', '#c7a03a', '#2f4a2e', '#e6dfd0', '#5a2d1d', '#d35a2a'];
+      for (let r = 0; r < 4; r++) {
+        const y = r * (h / 4);
+        g.box(0, y, 0, w, 0.01, d, c);
+        g.box(0, y + 0.06, d / 2 - 0.005, w, 0.008, 0.008, c);
+        for (let i = 0; i < 4; i++) g.cyl(-w / 2 + 0.04 + i * (w - 0.08) / 3, y + 0.01, 0, 0.022, 0.022, 0.12 + (i % 2) * 0.04, mat(bottleCols[(r * 4 + i) % bottleCols.length], { kind: 'gloss' }), 10);
+      }
+    } },
+  { key: 'waterjug', label: 'Water filter jug', cat: 'Kitchen', w: 0.12, d: 0.26, h: 0.27, elev: 0.91, color: '#dfeef5', build: (g, w, d, h, c) => {
+      g.soft(0, 0, 0, w, h, d * 0.8, mat(c, { opacity: 0.45, rough: 0.05 }), 0.03);
+      g.box(0, h * 0.25, -d * 0.4, w * 0.8, h * 0.6, 0.03, mat('#ffffff', { kind: 'plastic' }));
+      g.box(0, h - 0.02, 0, w + 0.01, 0.03, d * 0.82, mat('#ffffff', { kind: 'plastic' }));
+    } },
+  { key: 'saltpepper', label: 'Salt and pepper mills', cat: 'Kitchen', w: 0.14, d: 0.07, h: 0.2, elev: 0.91, color: '#c4c8cc', surface: 'metal', build: (g, w, d, h, c) => {
+      for (const sx of [-1, 1]) { g.cyl(sx * w / 4, 0, 0, 0.026, 0.03, h * 0.85, c, 16); g.sphere(sx * w / 4, h * 0.82, 0, 0.026, 0.02, 0.026, '#2a2a2a'); }
+    } },
+  { key: 'kettle', label: 'Kettle', cat: 'Kitchen', w: 0.22, d: 0.16, h: 0.26, elev: 0.91, color: '#f3f1ec', surface: 'gloss', build: (g, w, d, h, c) => {
+      g.cyl(0, 0, 0, 0.1, 0.11, 0.015, '#222222', 20);
+      g.cyl(0, 0.015, 0, 0.075, 0.085, h * 0.8, c, 24);
+      const handle = g.box(-0.085, h * 0.25, 0, 0.025, h * 0.55, 0.03, '#2a2a2a');
+      void handle;
+      g.box(0.09, h * 0.55, 0, 0.05, 0.03, 0.025, c);
+    } },
+  { key: 'toaster', label: 'Toaster', cat: 'Kitchen', w: 0.3, d: 0.18, h: 0.2, elev: 0.91, color: '#bfc3c7', surface: 'metal', build: (g, w, d, h, c) => {
+      g.soft(0, 0, 0, w, h, d, c, 0.035);
+      for (const sx of [-1, 1]) g.box(sx * w * 0.17, h - 0.004, 0, w * 0.28, 0.006, 0.03, '#111111');
+      g.box(w / 2, h * 0.6, 0, 0.02, 0.03, 0.03, '#1a1a1a');
+    } },
+  { key: 'knifeblock', label: 'Knife block', cat: 'Kitchen', w: 0.12, d: 0.18, h: 0.3, elev: 0.91, color: '#1b1b1b', surface: 'plastic', build: (g, w, d, h, c) => {
+      const blk = g.box(0, 0, 0, w, h * 0.75, d, c);
+      blk.rotation.x = -0.25;
+      for (let i = 0; i < 4; i++) g.box(-w / 3 + i * (w / 4.5), h * 0.7, -0.04 + i * 0.01, 0.02, 0.1, 0.02, '#2b2b2b');
+    } },
+  { key: 'flowers', label: 'Flowers in a vase', cat: 'Living', w: 0.25, d: 0.25, h: 0.45, elev: 0.91, color: '#d63f78', build: (g, w, d, h, c) => {
+      g.cyl(0, 0, 0, 0.05, 0.045, 0.18, mat('#dfeef2', { opacity: 0.55, rough: 0.05 }), 16);
+      for (let i = 0; i < 9; i++) {
+        const a = i * 2.3, r = 0.03 + (i % 3) * 0.03;
+        g.box(Math.cos(a) * r * 0.5, 0.15, Math.sin(a) * r * 0.5, 0.006, h * 0.55, 0.006, '#3f6b33');
+        g.sphere(Math.cos(a) * r, h * 0.62 + (i % 4) * 0.03, Math.sin(a) * r, 0.04, 0.035, 0.04, mat(i % 3 ? c : '#f2f0ea', { kind: 'fabric' }));
+      }
+    } },
+  { key: 'rollholder', label: 'Toilet roll holder', cat: 'Bathroom', w: 0.16, d: 0.16, h: 0.62, color: '#d8dbde', surface: 'metal', build: (g, w, d, h, c) => {
+      g.cyl(0, 0, 0, w / 2, w / 2, 0.015, c, 20);
+      g.cyl(0, 0, 0, 0.008, 0.008, h, c, 8);
+      for (let i = 0; i < 3; i++) g.cyl(0, 0.03 + i * 0.12, 0, 0.055, 0.055, 0.11, mat('#fbfbf8', { kind: 'fabric' }), 18);
+    } },
+  { key: 'pedalbin', label: 'Pedal bin', cat: 'Bathroom', w: 0.24, d: 0.24, h: 0.32, color: '#e9e9e7', surface: 'metal', build: (g, w, d, h, c) => {
+      g.cyl(0, 0, 0, w / 2, w / 2, h - 0.02, c, 20);
+      g.cyl(0, h - 0.02, 0, w / 2 + 0.005, w / 2 + 0.005, 0.02, shade(c, -0.1), 20);
+    } },
+  { key: 'tumbledryer', label: 'Tumble dryer', cat: 'Kitchen', w: 0.6, d: 0.6, h: 0.85, color: '#f2f2f2', surface: 'gloss', build: (g, w, d, h, c) => {
+      g.soft(0, 0, 0, w, h, d, c, 0.015);
+      const door = g.cyl(0, 0, d / 2, w * 0.3, w * 0.3, 0.03, mat('#cfd6da', { opacity: 0.85, rough: 0.2 }));
+      door.rotation.x = Math.PI / 2; door.position.y = h * 0.45;
+      g.box(0, h - 0.12, d / 2, w - 0.06, 0.08, 0.01, '#dcdcdc');
+    } },
+  { key: 'shelving', label: 'Metal shelving', cat: 'Other', w: 0.6, d: 0.35, h: 1.6, color: '#1c1c1c', surface: 'metal', build: (g, w, d, h, c) => {
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.box(sx * (w / 2 - 0.01), 0, sz * (d / 2 - 0.01), 0.02, h, 0.02, c);
+      const stuff = ['#d94c3a', '#3a7ad9', '#f2f2ee', '#e6c84f', '#5aa05a', '#8a6a4a'];
+      for (let i = 0; i < 5; i++) {
+        const y = 0.05 + i * (h - 0.1) / 4;
+        g.box(0, y, 0, w, 0.015, d, c);
+        if (i < 4) for (let k = 0; k < 3; k++) g.box(-w / 3 + k * w / 3, y + 0.015, 0, 0.15, 0.12 + (k % 2) * 0.08, d * 0.7, stuff[(i * 3 + k) % stuff.length]);
+      }
+    } },
+  { key: 'vacuum', label: 'Stick vacuum', cat: 'Other', w: 0.25, d: 0.22, h: 1.15, color: '#7b2fa0', surface: 'plastic', build: (g, w, d, h, c) => {
+      g.box(0, 0, 0.02, w, 0.06, 0.12, '#222222');
+      const pole = g.cyl(0, 0.06, 0, 0.015, 0.015, h * 0.7, '#9aa0a6', 10);
+      pole.rotation.x = -0.12;
+      g.cyl(0, h * 0.72, -0.06, 0.06, 0.06, 0.24, c, 16);
+    } },
+  { key: 'basket', label: 'Laundry basket', cat: 'Bedroom', w: 0.42, d: 0.3, h: 0.62, color: '#e6ded0', surface: 'fabric', build: (g, w, d, h, c) => {
+      g.soft(0, 0, 0, w, h - 0.03, d, c, 0.04);
+      g.soft(0, h - 0.04, 0, w + 0.01, 0.04, d + 0.01, shade(c, -0.06), 0.02);
+      for (const sx of [-1, 1]) g.box(sx * (w / 2), h * 0.75, 0, 0.012, 0.03, 0.1, shade(c, -0.3));
+    } },
+  { key: 'books', label: 'Pile of books', cat: 'Bedroom', w: 0.3, d: 0.22, h: 0.34, color: '#7a3b3b', build: (g, w, d, h, c) => {
+      const cols = [c, '#2f4f6f', '#e2d6c0', '#3f6b4f', '#c9a227', '#6d4c7d', '#f1ede4'];
+      let y = 0;
+      for (let i = 0; y < h - 0.02; i++) { const t = 0.025 + (i % 3) * 0.012; const b = g.box((i % 2 ? 0.01 : -0.01), y, 0, w - (i % 4) * 0.03, t, d - (i % 3) * 0.02, cols[i % cols.length]); b.rotation.y = ((i * 37) % 9 - 4) * 0.03; y += t; }
+    } },
+  { key: 'coatrack', label: 'Coat hooks with coats', cat: 'Other', w: 0.8, d: 0.2, h: 0.95, elev: 1.0, color: '#2a2a2a', build: (g, w, d, h, c) => {
+      g.box(0, h - 0.08, -d / 2 + 0.01, w, 0.08, 0.02, mat(c, { kind: 'wood' }));
+      const coatCols = ['#1f2a36', '#6b5a48', '#2b2b2b', '#8a2f3a'];
+      for (let i = 0; i < 4; i++) {
+        const x = -w / 2 + 0.1 + i * (w - 0.2) / 3;
+        g.box(x, h - 0.08, -d / 2 + 0.05, 0.015, 0.015, 0.06, '#c9ccce');
+        g.soft(x, 0.05 + (i % 2) * 0.08, -d / 2 + 0.1, 0.32, h - 0.2 - (i % 2) * 0.08, 0.14, mat(coatCols[i], { kind: 'fabric' }), 0.05);
+      }
+    } },
+  { key: 'mirror', label: 'Mirror', cat: 'Bathroom', w: 0.4, d: 0.02, h: 0.55, elev: 1.25, color: '#f2f2f2', build: (g, w, d, h, c) => {
+      g.box(0, 0, 0, w, h, d, mat(c, { kind: 'paint' }));
+      g.box(0, 0.02, d / 2, w - 0.04, h - 0.04, 0.004, mat('#d9e4e8', { rough: 0.02, metal: 0.95 }));
     } },
   { key: 'radiator', label: 'Radiator', cat: 'Living', w: 1.0, d: 0.1, h: 0.6, elev: 0.15, color: WHITE, surface: 'paint', build: (g, w, d, h, c) => {
       for (let x = -w / 2 + 0.03; x < w / 2; x += 0.06) g.box(x, 0, 0, 0.045, h, d, c);
@@ -495,18 +668,26 @@ export const catalogue: CatalogueEntry[] = [
       g.box(0, 0, 0.02, w - 0.04, 0.04, d - 0.04, mat('#9a9ea2', { kind: 'metal' }));
       g.box(0, h * 0.45, d / 2 + 0.006, w * 0.55, 0.016, 0.02, '#1f1f1f');
     } },
-  { key: 'panrail', label: 'Pan rail', cat: 'Kitchen', w: 0.6, d: 0.1, h: 0.35, elev: 1.2, color: '#1b1b1b', surface: 'metal', build: (g, w, d, h, c) => {
-      const bar = g.cyl(0, h - 0.02, 0, 0.012, 0.012, w, c, 10);
+  { key: 'panrail', label: 'Hanging pan rack', cat: 'Kitchen', w: 0.6, d: 0.1, h: 0.9, elev: 1.5, color: '#1b1b1b', surface: 'metal', build: (g, w, d, h, c) => {
+      // Hangs from the ceiling: the top of the item is the ceiling plate.
+      const barY = Math.max(0.3, h - 0.5);
+      for (const sx of [-1, 1]) {
+        g.cyl(sx * (w / 2 - 0.03), barY, 0, 0.006, 0.006, h - barY, c, 8);
+        g.cyl(sx * (w / 2 - 0.03), h - 0.006, 0, 0.035, 0.035, 0.012, c, 16);
+      }
+      const bar = g.cyl(0, barY, 0, 0.012, 0.012, w, c, 10);
       bar.rotation.z = Math.PI / 2;
-      bar.position.set(0, h - 0.02, 0.06);
-      for (const sx of [-1, 1]) g.box(sx * w / 2, h - 0.04, 0.03, 0.03, 0.04, 0.06, c);
+      bar.position.set(0, barY, 0);
       const pan = mat('#2c3b33', { kind: 'metal', rough: 0.5 });
+      const steel = mat('#b9bec2', { kind: 'metal', rough: 0.3 });
       for (let i = 0; i < 3; i++) {
         const x = -w / 2 + 0.12 + i * (w - 0.24) / 2;
-        g.box(x, h * 0.35, 0.065, 0.02, h * 0.45, 0.02, c);
-        const p = g.cyl(x, 0, 0.07, 0.11 - i * 0.012, 0.1 - i * 0.012, 0.05, pan, 24);
+        const r = 0.11 - i * 0.012;
+        g.box(x, barY - 0.08, 0, 0.012, 0.08, 0.012, steel);
+        g.box(x, barY - 0.22, 0, 0.025, 0.14, 0.012, c);
+        const p = g.cyl(x, 0, 0, r, r - 0.01, 0.05, i === 1 ? steel : pan, 24);
         p.rotation.x = Math.PI / 2;
-        p.position.y = h * 0.2;
+        p.position.y = barY - 0.24 - r;
       }
     } },
   { key: 'venetian', label: 'Venetian blind', cat: 'Kitchen', w: 1.0, d: 0.05, h: 0.55, elev: 1.55, color: '#f4f2ee', surface: 'paint', build: (g, w, d, h, c) => {

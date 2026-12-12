@@ -570,3 +570,117 @@ export function skyTexture(): THREE.Texture {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+
+// ---------------------------------------------------------------- artwork for prints
+
+const artCache = new Map<string, THREE.Texture>();
+/** Pictures in frames, painted on canvases: black-and-white photos, posters and the signed shirt. */
+export function art(kind: string): THREE.Texture {
+  let t = artCache.get(kind);
+  if (t) return t;
+  const c = document.createElement('canvas');
+  c.width = 384;
+  c.height = 512;
+  const g = c.getContext('2d')!;
+  const W = c.width, H = c.height;
+  const rnd = seeded([...kind].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 3));
+  const grain = (n: number, a = 0.08) => noise(g, Math.max(W, H), rnd, n, [`rgba(0,0,0,${a})`, `rgba(255,255,255,${a})`], 1, 2);
+  const bw = (top: string, bottom: string) => {
+    const grd = g.createLinearGradient(0, 0, 0, H);
+    grd.addColorStop(0, top);
+    grd.addColorStop(1, bottom);
+    g.fillStyle = grd;
+    g.fillRect(0, 0, W, H);
+  };
+  if (kind === 'bwsea') {
+    // seascape with a pier and a low sun
+    bw('#cfcfcf', '#3a3a3a');
+    g.fillStyle = '#f2f2f2';
+    g.beginPath(); g.arc(W * 0.62, H * 0.42, 26, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#2a2a2a'; g.fillRect(0, H * 0.5, W, H * 0.5);
+    for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(255,255,255,${0.05 + rnd() * 0.2})`; g.fillRect(W * (0.4 + rnd() * 0.45), H * (0.51 + rnd() * 0.3), 20 + rnd() * 40, 2); }
+    g.fillStyle = '#111'; g.fillRect(0, H * 0.47, W * 0.55, 8);
+    for (let x = 10; x < W * 0.55; x += 22) g.fillRect(x, H * 0.47, 5, H * 0.12);
+  } else if (kind.startsWith('bwcity')) {
+    bw('#e0e0e0', '#9a9a9a');
+    for (let x = 0; x < W; x += 24 + rnd() * 20) {
+      const h = H * (0.25 + rnd() * 0.45);
+      g.fillStyle = `rgb(${40 + rnd() * 50},${40 + rnd() * 50},${40 + rnd() * 50})`;
+      g.fillRect(x, H - h, 22 + rnd() * 18, h);
+      g.fillStyle = 'rgba(255,255,255,0.35)';
+      for (let y = H - h + 8; y < H - 8; y += 14) for (let k = x + 4; k < x + 20; k += 7) if (rnd() < 0.6) g.fillRect(k, y, 3, 5);
+    }
+  } else if (kind === 'bwland') {
+    bw('#f0f0f0', '#7a7a7a');
+    for (let L = 0; L < 3; L++) {
+      g.fillStyle = ['#a8a8a8', '#6c6c6c', '#303030'][L];
+      g.beginPath(); g.moveTo(0, H);
+      for (let x = 0; x <= W; x += 16) g.lineTo(x, H * (0.45 + L * 0.13) - Math.sin(x * 0.02 + L * 2) * 30 - rnd() * 12);
+      g.lineTo(W, H); g.fill();
+    }
+  } else if (kind === 'bwportrait') {
+    bw('#d8d8d8', '#bcbcbc');
+    g.fillStyle = '#2b2b2b';
+    g.beginPath(); g.ellipse(W / 2, H * 0.36, 62, 78, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(W / 2, H * 0.95, 150, 170, 0, Math.PI, 0); g.fill();
+  } else if (kind === 'bwbridge') {
+    bw('#ececec', '#8f8f8f');
+    g.strokeStyle = '#1f1f1f'; g.lineWidth = 10;
+    g.beginPath(); g.moveTo(0, H * 0.62); g.quadraticCurveTo(W / 2, H * 0.25, W, H * 0.62); g.stroke();
+    g.lineWidth = 3;
+    for (let x = 20; x < W; x += 24) { const y = H * 0.62 - Math.sin((x / W) * Math.PI) * H * 0.3; g.beginPath(); g.moveTo(x, y); g.lineTo(x, H * 0.66); g.stroke(); }
+    g.fillStyle = '#2a2a2a'; g.fillRect(0, H * 0.66, W, H * 0.34);
+  } else if (kind === 'bwpeople') {
+    // the little black-and-white figures print in the WC
+    g.fillStyle = '#f4f4f2'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#151515';
+    for (let i = 0; i < 4; i++) {
+      const x = W * (0.2 + i * 0.2);
+      g.beginPath(); g.arc(x, H * 0.38, 18, 0, Math.PI * 2); g.fill();
+      g.fillRect(x - 16, H * 0.42, 32, 90);
+      g.fillRect(x - 14, H * 0.6, 10, 80); g.fillRect(x + 4, H * 0.6, 10, 80);
+    }
+    g.font = 'bold 26px sans-serif'; g.textAlign = 'center'; g.fillText('HOME', W / 2, H * 0.88);
+  } else if (kind === 'redhair') {
+    // poster in bedroom 1: woman seen from behind, red hair up, on blue
+    g.fillStyle = '#7fb0d6'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#9cc4e4'; g.fillRect(0, H * 0.62, W, H * 0.38);
+    g.fillStyle = '#f2a9b4'; g.beginPath(); g.ellipse(W / 2, H * 0.95, 130, 190, 0, Math.PI, 0); g.fill();
+    g.fillStyle = '#e8b49a'; g.fillRect(W / 2 - 22, H * 0.5, 44, 50);
+    g.fillStyle = '#c0392b'; g.beginPath(); g.ellipse(W / 2, H * 0.42, 66, 74, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(W / 2, H * 0.27, 40, 0, Math.PI * 2); g.fill();
+  } else if (kind === 'disco') {
+    // "Kitchen Disco — admit one" ticket print
+    g.fillStyle = '#f6c6cf'; g.fillRect(0, 0, W, H);
+    g.strokeStyle = '#2a2a2a'; g.lineWidth = 3; g.strokeRect(24, 24, W - 48, H - 48);
+    g.fillStyle = '#2a2a2a'; g.textAlign = 'center';
+    g.font = 'bold 54px serif'; g.fillText('KITCHEN', W / 2, H * 0.42);
+    g.font = 'bold 60px serif'; g.fillText('DISCO', W / 2, H * 0.55);
+    g.font = '22px serif'; g.fillText('ADMIT ONE', W / 2, H * 0.66);
+    g.save(); g.translate(48, H / 2); g.rotate(-Math.PI / 2); g.font = '20px monospace'; g.fillText('041025', 0, 0); g.restore();
+  } else if (kind === 'shirt') {
+    // signed No. 9 shirt, amber and black stripes
+    g.fillStyle = '#141414'; g.fillRect(0, 0, W, H);
+    g.save(); g.translate(W / 2, H * 0.45);
+    g.beginPath();
+    g.moveTo(-150, -150); g.lineTo(-60, -180); g.lineTo(60, -180); g.lineTo(150, -150); g.lineTo(130, -60); g.lineTo(95, -70);
+    g.lineTo(95, 170); g.lineTo(-95, 170); g.lineTo(-95, -70); g.lineTo(-130, -60); g.closePath();
+    g.clip();
+    for (let x = -160; x < 160; x += 40) { g.fillStyle = '#f08a1c'; g.fillRect(x, -190, 22, 380); g.fillStyle = '#151515'; g.fillRect(x + 22, -190, 18, 380); }
+    g.restore();
+    g.fillStyle = '#f5f5f5'; g.textAlign = 'center';
+    g.font = 'bold 30px sans-serif'; g.fillText('McBURNIE', W / 2, H * 0.3);
+    g.font = 'bold 120px sans-serif'; g.fillText('9', W / 2, H * 0.58);
+    g.strokeStyle = '#222'; g.lineWidth = 3; g.beginPath(); g.moveTo(W * 0.38, H * 0.6); g.bezierCurveTo(W * 0.5, H * 0.5, W * 0.55, H * 0.7, W * 0.66, H * 0.55); g.stroke();
+    for (const x of [W * 0.12, W * 0.88]) { g.fillStyle = '#c33'; g.fillRect(x - 34, H * 0.84, 68, 46); g.fillStyle = '#ddd'; g.fillRect(x - 28, H * 0.85, 56, 34); }
+    g.fillStyle = '#aaa'; g.fillRect(W * 0.4, H * 0.87, W * 0.2, 14);
+  } else {
+    bw('#bdbdbd', '#6d6d6d');
+  }
+  grain(5000, 0.05);
+  t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = maxAniso;
+  artCache.set(kind, t);
+  return t;
+}
