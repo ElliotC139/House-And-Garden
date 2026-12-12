@@ -64,11 +64,9 @@ export class Walker {
 
   /** Jump between the bottom and top of the stairs. */
   toggleFloor() {
-    const s = this.v.def.stairs[0];
-    if (!s) return;
-    const run = (s.risers - 1) * s.going;
-    if (this.upstairs) this.place(s.x + s.w + 0.45, s.z0 + 0.35, 0);
-    else this.place(s.x + s.w / 2 + 0.2, s.z0 + s.dir * (run + 0.45), s.dir > 0 ? 180 : 0, s.fromLevel + 1);
+    const { bottom, top } = this.v.def.stairSpots;
+    if (this.upstairs) this.place(bottom[0], bottom[1], bottom[2], 0);
+    else this.place(top[0], top[1], top[2], 1);
     this.moved = true;
   }
 

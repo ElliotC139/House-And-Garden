@@ -120,12 +120,12 @@ function bed(g: Builder, w: number, d: number, h: number, c: string) {
   g.box(0, frameH + 0.22, 0.25, w - 0.04, 0.05, d * 0.55, shade(c, 0.45)); // duvet
 }
 
-function cabinet(g: Builder, w: number, d: number, h: number, c: string, doors = 2) {
+function cabinet(g: Builder, w: number, d: number, h: number, c: string, doors = 2, handle = STEEL) {
   g.box(0, 0, 0, w, h, d, c);
   for (let i = 1; i < doors; i++) g.box(-w / 2 + (w / doors) * i, 0.05, d / 2, 0.008, h - 0.1, 0.006, shade(c, -0.35));
   for (let i = 0; i < doors; i++) {
     const x = -w / 2 + (w / doors) * (i + 0.5) + (i % 2 ? -1 : 1) * (w / doors) * 0.35;
-    g.box(x, h * 0.5, d / 2 + 0.01, 0.015, Math.min(0.25, h * 0.3), 0.02, STEEL);
+    g.box(x, h * 0.5, d / 2 + 0.01, 0.015, Math.min(0.25, h * 0.3), 0.02, handle);
   }
 }
 
@@ -158,8 +158,8 @@ function shelves(g: Builder, w: number, d: number, h: number, c: string) {
 
 function kitchenBase(g: Builder, w: number, d: number, h: number, c: string) {
   g.box(0, 0, 0, w - 0.02, 0.1, d - 0.08, DARK); // plinth
-  cabinet(new Builder(subGroup(g, 0, 0.1, -0.02)), w - 0.01, d - 0.05, h - 0.14, c, Math.max(1, Math.round(w / 0.5)));
-  g.box(0, h - 0.04, 0, w, 0.04, d, '#d8d2c8'); // worktop
+  cabinet(new Builder(subGroup(g, 0, 0.1, -0.02)), w - 0.01, d - 0.05, h - 0.14, c, Math.max(1, Math.round(w / 0.5)), '#1f1f1f');
+  g.box(0, h - 0.04, 0, w, 0.04, d, '#e4e2dd'); // worktop
 }
 
 function subGroup(g: Builder, x: number, y: number, z: number) {
@@ -252,8 +252,14 @@ export const catalogue: CatalogueEntry[] = [
 
   // ---------- Kitchen ----------
   { key: 'base', label: 'Base unit', cat: 'Kitchen', w: 0.6, d: 0.6, h: 0.91, color: '#dfe3e6', build: kitchenBase },
-  { key: 'wallunit', label: 'Wall unit', cat: 'Kitchen', w: 0.6, d: 0.32, h: 0.72, elev: 1.45, color: '#dfe3e6', build: (g, w, d, h, c) => cabinet(g, w, d, h, c, Math.max(1, Math.round(w / 0.5))) },
-  { key: 'tall', label: 'Tall unit', cat: 'Kitchen', w: 0.6, d: 0.6, h: 2.17, color: '#dfe3e6', build: (g, w, d, h, c) => cabinet(g, w, d, h, c, 1) },
+  { key: 'wallunit', label: 'Wall unit', cat: 'Kitchen', w: 0.6, d: 0.32, h: 0.72, elev: 1.45, color: '#dfe3e6', build: (g, w, d, h, c) => cabinet(g, w, d, h, c, Math.max(1, Math.round(w / 0.5)), '#1f1f1f') },
+  { key: 'tall', label: 'Tall unit', cat: 'Kitchen', w: 0.6, d: 0.6, h: 2.17, color: '#dfe3e6', build: (g, w, d, h, c) => {
+      cabinet(g, w, d, h * 0.62, c, 1, '#1f1f1f');
+      cabinet(new Builder(subGroup(g, 0, h * 0.62 + 0.01, 0)), w, d, h * 0.38 - 0.01, c, 1, '#1f1f1f');
+    } },
+  { key: 'splashback', label: 'Splashback', cat: 'Kitchen', w: 0.6, d: 0.01, h: 0.55, color: '#c7cbce', build: (g, w, d, h, c) => {
+      g.box(0, 0, 0, w, h, Math.max(d, 0.01), mat(c, { rough: 0.35, metal: 0.15 }));
+    } },
   { key: 'sink', label: 'Sink unit', cat: 'Kitchen', w: 1.0, d: 0.6, h: 0.91, color: '#dfe3e6', build: (g, w, d, h, c) => {
       kitchenBase(g, w, d, h, c);
       g.box(-w * 0.15, h - 0.035, 0.02, w * 0.45, 0.04, d * 0.6, mat(STEEL, { rough: 0.3, metal: 0.7 }));
@@ -305,6 +311,14 @@ export const catalogue: CatalogueEntry[] = [
       g.box(w / 2 - 0.005, 0.05, 0, 0.01, h - 0.05, d, GLASS());
       g.cyl(-w / 2 + 0.15, h - 0.25, -d / 2 + 0.15, 0.1, 0.1, 0.02, STEEL);
     } },
+  { key: 'bathscreen', label: 'Shower screen', cat: 'Bathroom', w: 0.8, d: 0.02, h: 1.4, elev: 0.55, color: '#bfe3f2', build: (g, w, d, h, c) => {
+      g.box(0, 0, 0, w, h, Math.max(d, 0.01), mat(c, { opacity: 0.3, rough: 0.05 }));
+      g.box(0, h - 0.02, 0, w, 0.02, 0.02, STEEL);
+    } },
+  { key: 'tiles', label: 'Wall tiles', cat: 'Bathroom', w: 1.7, d: 0.01, h: 2.0, color: '#f4f4f2', build: (g, w, d, h, c) => {
+      g.box(0, 0, 0, w, h, Math.max(d, 0.01), mat(c, { rough: 0.3 }));
+      for (let y = 0.3; y < h; y += 0.3) g.box(0, y, 0.003, w, 0.004, Math.max(d, 0.01), '#dcdcd8');
+    } },
   { key: 'towelrail', label: 'Towel radiator', cat: 'Bathroom', w: 0.5, d: 0.08, h: 1.0, elev: 0.2, color: '#c8ccd0', build: (g, w, d, h, c) => {
       g.box(-w / 2 + 0.015, 0, 0, 0.03, h, 0.03, c);
       g.box(w / 2 - 0.015, 0, 0, 0.03, h, 0.03, c);
@@ -324,6 +338,20 @@ export const catalogue: CatalogueEntry[] = [
       g.box(0, 0.02, 0, 0.04, 0.12, 0.03, c);
       g.box(0, 0.12, 0, w, h - 0.12, 0.03, c);
     } },
+  { key: 'kneelchair', label: 'Kneeling chair', cat: 'Office', w: 0.5, d: 0.75, h: 0.55, color: '#d9c9b0', build: (g, w, d, h, c) => {
+      const wood = '#c8a27a';
+      for (const sx of [-1, 1]) {
+        const r = g.box(sx * (w / 2 - 0.03), 0, 0, 0.04, 0.04, d, wood);
+        r.position.y = 0.06;
+        g.box(sx * (w / 2 - 0.03), 0, -d * 0.1, 0.04, h * 0.8, 0.05, wood);
+      }
+      const seat = g.box(0, 0, -d * 0.12, w, 0.08, 0.36, c);
+      seat.position.y = h - 0.04;
+      seat.rotation.x = -0.25;
+      const knee = g.box(0, 0, d * 0.28, w, 0.07, 0.24, c);
+      knee.position.y = h * 0.55;
+      knee.rotation.x = 0.35;
+    } },
   { key: 'filing', label: 'Filing cabinet', cat: 'Office', w: 0.47, d: 0.6, h: 0.72, color: '#8a9399', build: drawers },
 
   // ---------- Garden ----------
@@ -337,7 +365,7 @@ export const catalogue: CatalogueEntry[] = [
       const len = Math.hypot(half, rise);
       const ang = Math.atan2(rise, half);
       for (const s of [-1, 1]) {
-        const r = g.box(0, 0, 0, w + 0.2, 0.04, len, '#3b3b3b');
+        const r = g.box(0, 0, 0, w + 0.2, 0.04, len, '#5f6763');
         r.position.set(0, wallH + rise / 2, (s * half) / 2);
         r.rotation.x = s * ang;
       }
@@ -415,6 +443,32 @@ export const catalogue: CatalogueEntry[] = [
   { key: 'lawnpatch', label: 'Lawn / turf', cat: 'Garden', w: 3.0, d: 3.0, h: 0.03, color: '#6aa155', build: (g, w, d, h, c) => {
       g.box(0, 0, 0, w, h, d, c).castShadow = false;
     } },
+  { key: 'sleeper', label: 'Railway sleeper', cat: 'Garden', w: 1.2, d: 0.25, h: 0.12, color: '#4b3d31', build: (g, w, d, h, c) => {
+      g.box(0, 0, 0, w, h, d, mat(c, { rough: 0.95 })).castShadow = false;
+      g.box(-w * 0.2, h, 0, w * 0.3, 0.003, 0.01, shade(c, -0.35)).castShadow = false;
+    } },
+  { key: 'firepit', label: 'Fire pit bowl', cat: 'Garden', w: 0.8, d: 0.8, h: 0.5, color: '#3d2e26', build: (g, w, d, h, c) => {
+      const legH = h * 0.4;
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+        const leg = g.box(Math.cos(a) * w * 0.3, 0, Math.sin(a) * d * 0.3, 0.025, legH + 0.05, 0.025, '#1c1c1c');
+        leg.rotation.z = Math.cos(a) * 0.25;
+        leg.rotation.x = -Math.sin(a) * 0.25;
+      }
+      g.cyl(0, legH, 0, w * 0.36, w * 0.36, 0.02, '#1c1c1c', 32);
+      const bowl = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat(c, { rough: 0.7, metal: 0.4 }));
+      (bowl.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
+      bowl.scale.set(w / 2, h - legH, d / 2);
+      bowl.position.y = h;
+      bowl.castShadow = true;
+      g.g.add(bowl);
+      for (const sx of [-1, 1]) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.008, 6, 16), mat('#1c1c1c'));
+        ring.position.set(sx * (w / 2 + 0.03), h - 0.06, 0);
+        ring.rotation.y = Math.PI / 2;
+        g.g.add(ring);
+      }
+    } },
   { key: 'fence', label: 'Fence panel', cat: 'Garden', w: 1.83, d: 0.1, h: 1.8, color: '#7a5a3a', build: (g, w, d, h, c) => {
       g.box(0, 0, 0, w, h, 0.03, c);
       g.box(-w / 2, 0, 0, 0.1, h + 0.05, 0.1, shade(c, -0.2));
@@ -465,6 +519,15 @@ export const catalogue: CatalogueEntry[] = [
       g.box(0, 0.85 * s, 0, 0.44 * s, 0.6 * s, 0.24 * s, c);
       g.sphere(0, 1.47 * s, 0, 0.11 * s, 0.14 * s, 0.12 * s, '#d9b08c');
     } },
+  { key: 'xmastree', label: 'Christmas tree', cat: 'Other', w: 1.0, d: 1.0, h: 1.9, color: '#2f5a34', build: (g, w, d, h, c) => {
+      g.cyl(0, 0, 0, w * 0.18, w * 0.22, 0.22, '#2d4a2f');
+      for (let i = 0; i < 4; i++) {
+        const y = 0.22 + i * (h - 0.22) * 0.22;
+        const r = (w / 2) * (1 - i * 0.22);
+        g.cyl(0, y, 0, 0.02, r, (h - 0.22) * 0.4, shade(c, i * 0.05), 14).scale.z = d / w;
+      }
+      g.cyl(0, h - 0.06, 0, 0.0, 0.05, 0.08, '#c9a227', 5);
+    } },
   { key: 'pet', label: 'Dog bed', cat: 'Other', w: 0.8, d: 0.6, h: 0.2, color: '#8c6d5a', build: (g, w, d, h, c) => {
       g.cyl(0, 0, 0, w / 2, w / 2, h, c, 24).scale.z = d / w;
       g.cyl(0, 0.02, 0, w / 2 - 0.08, w / 2 - 0.08, h - 0.04, shade(c, 0.3), 24).scale.z = d / w;
@@ -474,10 +537,18 @@ export const catalogue: CatalogueEntry[] = [
 export const byKey = new Map(catalogue.map((c) => [c.key, c]));
 export const categories: Category[] = ['Living', 'Dining', 'Bedroom', 'Kitchen', 'Bathroom', 'Office', 'Garden', 'Other'];
 
-/** Build the mesh group for an item; origin at the centre of its footprint on the floor. */
-export function buildItemGroup(type: string, w: number, d: number, h: number, color: string): THREE.Group {
+/** Build the mesh group for an item; origin at the centre of its footprint on the floor.
+ *  With useDefaults, any size or colour left as 0 / '' comes from the catalogue. */
+export function buildItemGroup(type: string, w: number, d: number, h: number, color: string, useDefaults = false): THREE.Group {
   const g = new THREE.Group();
   const entry = byKey.get(type) ?? byKey.get('box')!;
+  if (useDefaults) {
+    w ||= entry.w;
+    d ||= entry.d;
+    h ||= entry.h;
+    color ||= entry.color;
+  }
   entry.build(new Builder(g), w, d, h, color);
+  g.userData.elev = entry.elev ?? 0;
   return g;
 }

@@ -203,6 +203,10 @@ export class Viewer {
     const roofOn = !s.isHidden('roof') && (this.mode === 'walk' || (this.mode === 'orbit' && this.floor === 'all'));
     this.house.roof.visible = roofOn;
     this.house.garden.visible = !s.isHidden('garden');
+    // Next door only makes sense when you see the whole house; it would hide a cut-away floor.
+    this.house.neighbours.visible = !s.isHidden('neighbours') && (this.mode === 'walk' || (this.mode === 'orbit' && this.floor === 'all'));
+    this.house.fittings.visible = !s.isHidden('fittings');
+    for (const f of this.house.fittings.children) f.visible = f.userData.fittingLevel === 0 || upper;
     const labelLevel = this.mode === 'walk' ? -1 : this.floor === 'all' ? (roofOn ? -1 : 1) : this.floor;
     for (const l of this.house.labels) l.obj.visible = !s.isHidden('labels') && l.level === labelLevel;
     this.grid.visible = this.mode === 'plan' && !s.isHidden('grid');
@@ -355,7 +359,7 @@ export class Viewer {
   }
 
   pickItem(e: { clientX: number; clientY: number }): string | null {
-    const targets = [this.itemsRoot, ...this.house.levels, this.house.roof, this.house.garden];
+    const targets = [this.itemsRoot, ...this.house.levels, this.house.roof, this.house.garden, this.house.fittings];
     const h = this.hit(e, targets);
     // Ceilings and roofs shouldn't hide furniture in the plan and 3D views.
     if (h && h.object.userData.itemId) return h.object.userData.itemId;

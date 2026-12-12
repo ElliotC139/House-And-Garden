@@ -17,7 +17,7 @@ $('#house-name').textContent = def.name;
 document.title = `${def.name}: house and garden`;
 $('#about').textContent =
   `${def.summary}. Walls, doors, windows, stairs and the garden are the base layers and stay the same; everything you add sits on your own layers. ` +
-  'Room sizes come from the published Canford plans. Where the doors, the WC and the garden sit is a best guess for now, and will be corrected from your photos and plans.';
+  'Room sizes come from the published Canford plans; the layout, finishes and garden come from your video and photos. Positions are estimates to within about 20 cm.';
 
 // ---------------------------------------------------------------- toast & hint
 let toastTimer = 0;
@@ -146,7 +146,9 @@ showTab('layers', !narrow.matches);
 // ---------------------------------------------------------------- layers pane
 const BASE: { id: string; name: string; note: string }[] = [
   { id: 'roof', name: 'Roof and ceilings', note: 'In the 3D whole-house and walk views' },
-  { id: 'garden', name: 'Garden as built', note: 'Lawn, patio, paths, drive, fences' },
+  { id: 'fittings', name: 'Kitchen and bathrooms', note: 'Fitted units, sinks, WCs, bath, shower' },
+  { id: 'garden', name: 'Garden as built', note: 'Patio, lawn, paths and fences the builder left' },
+  { id: 'neighbours', name: 'Next-door houses', note: 'In the 3D whole-house and walk views' },
   { id: 'labels', name: 'Room names and sizes', note: '' },
   { id: 'grid', name: '1 m grid', note: 'Plan view' },
 ];

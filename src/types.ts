@@ -16,6 +16,8 @@ export interface Opening {
   to: number;
   sill?: number; // height of bottom above the floor (0 for doors)
   head?: number; // height of top above the floor
+  /** For doors: a point in the room the door swings into. */
+  into?: [x: number, z: number];
 }
 
 export interface Wall {
@@ -29,7 +31,7 @@ export interface Wall {
   openings?: Opening[];
 }
 
-export type Finish = 'carpet' | 'wood' | 'tile' | 'vinyl' | 'none';
+export type Finish = 'carpet' | 'wood' | 'tile' | 'vinyl' | 'lvt' | 'none';
 
 export interface Room {
   name: string;
@@ -40,14 +42,29 @@ export interface Room {
   dims?: string;
 }
 
+export type Pt = [x: number, z: number];
+
+/** A flight of stairs as a list of treads, bottom first. Each tread is a polygon on plan. */
 export interface Stair {
   fromLevel: number;
-  x: number; // left edge
-  w: number; // width
-  z0: number; // first riser
-  going: number;
-  risers: number;
-  dir: 1 | -1; // +1 climbs toward +z
+  treads: Pt[][];
+  /** Treads in front of this z are solid down to the floor (the side of the flight seen from the hall). */
+  solidBeforeZ?: number;
+}
+
+/** Something built in: kitchen units, bathroom suites, radiators. Uses catalogue shapes. */
+export interface Fitting {
+  type: string;
+  name?: string;
+  level: number;
+  x: number;
+  z: number;
+  rot?: number;
+  w?: number;
+  d?: number;
+  h?: number;
+  elev?: number;
+  color?: string;
 }
 
 export interface Level {
@@ -57,7 +74,7 @@ export interface Level {
   ceiling: number; // floor-to-ceiling
 }
 
-export type GroundKind = 'lawn' | 'patio' | 'path' | 'drive' | 'bed' | 'gravel' | 'deck' | 'pavement' | 'road' | 'verge';
+export type GroundKind = 'lawn' | 'patio' | 'path' | 'drive' | 'bed' | 'bark' | 'gravel' | 'deck' | 'pavement' | 'road' | 'verge' | 'kerb';
 
 export interface GroundArea {
   name: string;
@@ -72,6 +89,19 @@ export interface Fence {
   kind: 'closeboard' | 'gate' | 'low' | 'hedge';
 }
 
+/** Colours of the finishes, taken from photos. */
+export interface Finishes {
+  brick: string;
+  roof: string;
+  windowOut: string; // outside face of window frames
+  windowIn: string;
+  frontDoor: string;
+  internalDoor: string;
+  walls: string;
+  ceiling: string;
+  floors: Record<string, string>; // by Room.finish
+}
+
 export interface HouseDef {
   name: string;
   summary: string;
@@ -81,7 +111,17 @@ export interface HouseDef {
   walls: Wall[];
   rooms: Room[];
   stairs: Stair[];
+  /** Holes in upper floors for the stairs. */
+  holes: { level: number; rect: Rect }[];
+  /** Where "Go upstairs / downstairs" puts you: [x, z, yawDeg]. */
+  stairSpots: { bottom: [number, number, number]; top: [number, number, number] };
   roof: { pitchDeg: number; overhang: number; outer: Rect; plateY: number; ridge: 'x' | 'z' };
+  finishes: Finishes;
+  fittings: Fitting[];
+  /** Front door canopy: from x0 to x1, sticking out depth, underside at height y. */
+  canopy?: { x0: number; x1: number; depth: number; y: number };
+  /** Houses either side (outer footprints), drawn as plain blocks. */
+  neighbours: Rect[];
   ground: GroundArea[];
   fences: Fence[];
   /** Where the walk view starts: [x, z, yawDeg] (yaw 180 = facing into the house). */
