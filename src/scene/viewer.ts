@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import type { HouseDef, Item, ViewMode } from '../types';
-import { buildHouse, type HouseScene } from './house';
+import { addEdges, buildHouse, type HouseScene } from './house';
+
+const ITEM_EDGE = new THREE.LineBasicMaterial({ color: '#000000', transparent: true, opacity: 0.28 });
 import { buildItemGroup } from '../data/catalogue';
 import type { Store } from '../store';
 import { Walker } from './walker';
@@ -66,8 +68,13 @@ export class Viewer {
     this.ortho = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 400);
 
     // Lights: soft sky plus a sun that casts shadows over the plot.
-    this.scene.add(new THREE.HemisphereLight('#f4f8fb', '#c9c3b4', 1.5));
-    this.scene.add(new THREE.AmbientLight('#ffffff', 0.45));
+    // Soft sky light, plus a fill light from one side so walls facing different
+    // ways come out as different shades (otherwise white rooms look flat).
+    this.scene.add(new THREE.HemisphereLight('#f4f8fb', '#e4dfd4', 1.15));
+    this.scene.add(new THREE.AmbientLight('#ffffff', 0.25));
+    const fill = new THREE.DirectionalLight('#ffffff', 0.95);
+    fill.position.set(8, 9, -6);
+    this.scene.add(fill);
     this.sun = new THREE.DirectionalLight('#fff4e0', 2.2);
     this.sun.position.set(-14, 26, -12);
     this.sun.castShadow = true;
@@ -236,6 +243,7 @@ export class Viewer {
       g.position.set(it.x, this.house.groundY(it.x, it.z, it.level) + it.elev, it.z);
       g.rotation.y = THREE.MathUtils.degToRad(-it.rot);
       g.userData.itemId = id;
+      addEdges(g, ITEM_EDGE, 30);
       g.traverse((o) => (o.userData.itemId = id));
       this.itemsRoot.add(g);
       this.itemGroups.set(id, g);

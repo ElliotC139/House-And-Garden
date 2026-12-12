@@ -52,6 +52,7 @@ export class Walker {
     this.glide = null;
     this.settle(1);
     this.apply();
+    this.moved = true;
   }
 
   forward() {

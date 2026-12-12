@@ -20,6 +20,23 @@ export interface HouseScene {
 
 const CUT = '#3b3b3b'; // tops of cut walls in plan and dollhouse views
 
+// Thin lines along every edge of walls, floors, stairs and fittings, so white
+// walls, ceilings and doors read as separate surfaces when you walk round.
+const EDGE = new THREE.LineBasicMaterial({ color: '#6f6a62', transparent: true, opacity: 0.55 });
+export function addEdges(obj: THREE.Object3D, material: THREE.LineBasicMaterial = EDGE, threshold = 20) {
+  const meshes: THREE.Mesh[] = [];
+  obj.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh && !(o as THREE.Mesh).userData.noEdges) meshes.push(o as THREE.Mesh);
+  });
+  for (const m of meshes) {
+    const mm = m.material as THREE.Material;
+    if (!Array.isArray(m.material) && mm.transparent) continue; // skip glass
+    const lines = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, threshold), material);
+    lines.raycast = () => {};
+    m.add(lines);
+  }
+}
+
 const GROUND: Record<GroundKind, { color: string; top: number }> = {
   lawn: { color: '#6fa257', top: -0.1 },
   patio: { color: '#d3cdc2', top: -0.04 },
@@ -68,6 +85,7 @@ export function buildHouse(def: HouseDef): HouseScene {
   const innerM = mat(F.walls);
   const brickM = mat(F.brick, { rough: 0.95 });
   const cutM = mat(CUT);
+  const skirtM = mat('#e2dfd8');
   for (const w of def.walls) {
     const lv = def.levels[w.level];
     const g = levels[w.level];
@@ -104,8 +122,19 @@ export function buildHouse(def: HouseDef): HouseScene {
       m.rotation.y = -ang;
       shadowed(m);
       m.userData.wall = true;
+      addEdges(m);
       g.add(m);
       obstacles.push(m);
+      // Skirting board along the bottom of the wall: a clear line where wall meets floor.
+      if (y0 === 0 && !w.low && y1 > 0.2) {
+        // External walls only get it on the inside face.
+        const inward = w.external ? (plusOut ? -1 : 1) * (w.t / 2) : 0;
+        const sk = new THREE.Mesh(new THREE.BoxGeometry(s1 - s0, 0.1, w.external ? 0.03 : w.t + 0.03), skirtM);
+        sk.position.set(ax + dx * sm + nx * inward, lv.y + 0.05, az + dz * sm + nz * inward);
+        sk.rotation.y = -ang;
+        addEdges(sk);
+        g.add(sk);
+      }
     };
     const flip = along === 'x' ? ax > bx : az > bz;
     const toS = (v: number) => (flip ? (along === 'x' ? ax : az) - v : v - start);
@@ -132,6 +161,7 @@ export function buildHouse(def: HouseDef): HouseScene {
       m.castShadow = false;
       m.userData.walkable = true;
       m.userData.room = r.name;
+      addEdges(m);
       levels[r.level].add(m);
       walkables.push(m);
     }
@@ -167,6 +197,7 @@ export function buildHouse(def: HouseDef): HouseScene {
     for (const [x0, z0, x1, z1] of subtractRects([fx, fz, fx + fw, fz + fd], holes)) {
       const m = boxAt(x0, lv.y - 0.25, z0, x1, lv.y - 0.02, z1, slabFaces);
       m.userData.ceiling = true;
+      addEdges(m);
       levels[li].add(m);
     }
   }
@@ -190,6 +221,7 @@ export function buildHouse(def: HouseDef): HouseScene {
       m.position.y = bottom;
       m.userData.walkable = true;
       m.userData.stairs = true;
+      addEdges(m, EDGE, 30);
       levels[s.fromLevel].add(m);
       walkables.push(m);
     });
@@ -201,6 +233,7 @@ export function buildHouse(def: HouseDef): HouseScene {
     const top = def.levels[def.levels.length - 1];
     const ceil = boxAt(fx, top.y + top.ceiling, fz, fx + fw, top.y + top.ceiling + 0.1, fz + fd, [cutM, cutM, mat('#d8d4cc'), ceilM, cutM, cutM]);
     ceil.userData.ceiling = true;
+    addEdges(ceil);
     roof.add(ceil);
   }
 
@@ -224,6 +257,7 @@ export function buildHouse(def: HouseDef): HouseScene {
     const g = buildItemGroup(f.type, f.w ?? 0, f.d ?? 0, f.h ?? 0, f.color ?? '', true);
     g.position.set(f.x, def.levels[f.level].y + (f.elev ?? g.userData.elev ?? 0), f.z);
     g.rotation.y = THREE.MathUtils.degToRad(-(f.rot ?? 0));
+    addEdges(g, EDGE, 30);
     g.userData.fittingLevel = f.level;
     g.traverse((o) => {
       o.userData.fittingLevel = f.level;
@@ -373,6 +407,7 @@ function addOpening(
     const panel = new THREE.Mesh(new THREE.BoxGeometry(0.045, head - 0.01, lw - 0.02), mat(colour, { rough: 0.6 }));
     panel.position.set(0, (head - 0.01) / 2, (sign * (lw - 0.02)) / 2);
     shadowed(panel);
+    addEdges(panel);
     leaf.add(panel);
     if (o.kind === 'french') {
       const gl = new THREE.Mesh(new THREE.BoxGeometry(0.05, head - 0.25, lw - 0.16), glassM);

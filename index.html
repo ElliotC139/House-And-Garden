@@ -39,6 +39,24 @@
       <div id="joy" aria-hidden="true"><div id="knob"></div></div>
       <button id="btn-stairs">Go upstairs</button>
     </div>
+    <div id="mapbox" hidden>
+      <p id="where" aria-live="polite"></p>
+      <canvas id="minimap" aria-label="Map of the floor you're on. Tap to jump there."></canvas>
+    </div>
+    <div id="itembar" hidden role="toolbar" aria-label="Selected item">
+      <div class="ib-head">
+        <span id="itembar-name"></span>
+        <button id="itembar-edit">Edit</button>
+        <button id="itembar-del" class="ib-del">Delete</button>
+        <button id="itembar-done" aria-label="Deselect">Done</button>
+      </div>
+      <div class="ib-row">
+        <button data-rot="-90" aria-label="Turn left 90 degrees">↺ 90°</button>
+        <button data-rot="-15" aria-label="Turn left 15 degrees">↺ 15°</button>
+        <button data-rot="15" aria-label="Turn right 15 degrees">↻ 15°</button>
+        <button data-rot="90" aria-label="Turn right 90 degrees">↻ 90°</button>
+      </div>
+    </div>
     <div id="toast" role="status"></div>
   </main>
 

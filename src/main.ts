@@ -5,6 +5,7 @@ import { LocalBackend, SharedBackend, Store, newId } from './store';
 import { Viewer, type Floor } from './scene/viewer';
 import type { Item, Layer, ViewMode } from './types';
 import { feetInches, formatLen } from './units';
+import { Minimap } from './ui/minimap';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector(sel) as T;
 const $$ = <T extends HTMLElement = HTMLElement>(sel: string) => [...document.querySelectorAll(sel)] as T[];
@@ -41,6 +42,9 @@ function setView(m: ViewMode, fromHash = false) {
   ($('#floors [data-floor="all"]') as HTMLElement).hidden = m === 'plan';
   if (m === 'plan' && viewer.floor === 'all') setFloor(1);
   $('#walkui').hidden = m !== 'walk';
+  $('#mapbox').hidden = m !== 'walk';
+  $('#stage').classList.toggle('walking', m === 'walk');
+  if (m === 'walk') requestAnimationFrame(updateMap);
   $('#btn-fit').hidden = m === 'walk';
   if (viewer.measuring) toggleMeasure(false);
   hint(m === 'walk' ? (matchMedia('(pointer: coarse)').matches ? 'Drag to look around. Tap the floor to walk there.' : 'Drag to look around. Click the floor to go there, or use W A S D.') : '');
@@ -86,12 +90,25 @@ $('#btn-stairs').addEventListener('click', () => {
   updateStairs();
 });
 let lastUp = false;
+const minimap = new Minimap($<HTMLCanvasElement>('#minimap'), viewer, def, store, () => updateMap());
+let mapQueued = false;
+function updateMap() {
+  if (viewer.mode !== 'walk' || mapQueued) return;
+  mapQueued = true;
+  requestAnimationFrame(() => {
+    mapQueued = false;
+    $('#where').textContent = minimap.where();
+    minimap.draw();
+    updateStairs();
+  });
+}
 viewer.onWalkMove = () => {
   const up = viewer.walker.upstairs;
   if (up !== lastUp) {
     lastUp = up;
     updateStairs();
   }
+  updateMap();
 };
 {
   const joy = $('#joy'), knob = $('#knob');
@@ -362,7 +379,33 @@ function selectedItem(): Item | undefined {
   return viewer.selected ? store.items.get(viewer.selected) : undefined;
 }
 
+// The floating toolbar for whatever is selected: turn it, edit it, delete it.
+function updateItembar() {
+  const it = selectedItem();
+  const bar = $('#itembar');
+  bar.hidden = !it || !store.canEdit;
+  if (it) $('#itembar-name').textContent = it.name;
+}
+$('#itembar-edit').addEventListener('click', () => showTab('item', true));
+$('#itembar-done').addEventListener('click', () => viewer.select(null));
+$('#itembar-del').addEventListener('click', () => {
+  const b = $('#itembar-del');
+  if (!b.classList.contains('armed')) {
+    b.classList.add('armed');
+    b.textContent = 'Sure?';
+    setTimeout(() => {
+      b.classList.remove('armed');
+      b.textContent = 'Delete';
+    }, 3000);
+    return;
+  }
+  b.classList.remove('armed');
+  b.textContent = 'Delete';
+  deleteSelected();
+});
+
 function fillForm() {
+  updateItembar();
   const it = selectedItem();
   $('#item-empty').hidden = !!it;
   form.hidden = !it;
@@ -511,10 +554,12 @@ store.on((c) => {
   if (c.kind === 'items') {
     viewer.syncItems(c.ids);
     renderLayerCounts();
+    updateMap();
     fillForm();
   } else if (c.kind === 'layers') {
     renderLayers();
     viewer.applyVisibility();
+    updateMap();
   } else if (c.kind === 'prefs') {
     renderBase();
     renderLayers();

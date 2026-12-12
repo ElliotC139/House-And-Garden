@@ -140,8 +140,9 @@ export const canford: HouseDef = {
     // Hall / living room
     { level: 0, a: [0, 3.07], b: [SX, 3.07], t: T_INT, openings: [{ kind: 'door', from: 2.45, to: 3.23, head: 2.0, into: [2.8, 4.0] }] },
     // Under-stairs cupboard, opening into the living room
-    { level: 0, a: [3.2, 3.07], b: [3.2, Z_STAIR_END + 0.05], t: T_INT },
-    { level: 0, a: [3.2, Z_STAIR_END + 0.05], b: [W, Z_STAIR_END + 0.05], t: T_INT, openings: [{ kind: 'door', from: 3.5, to: 4.2, head: 1.9, into: [3.9, 4.0] }] },
+    // (its door is on the long side facing into the room, beside the hall door)
+    { level: 0, a: [3.2, 3.07], b: [3.2, Z_STAIR_END + 0.05], t: T_INT, openings: [{ kind: 'door', from: 3.3, to: 4.0, head: 1.95, into: [3.9, 3.9] }] },
+    { level: 0, a: [3.2, Z_STAIR_END + 0.05], b: [W, Z_STAIR_END + 0.05], t: T_INT },
 
     // ---------- First floor ----------
     ...shell(

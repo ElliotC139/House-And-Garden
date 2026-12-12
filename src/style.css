@@ -78,7 +78,7 @@ button { cursor: pointer; }
 @media (pointer: fine) { #joy { display: none; } }
 #btn-stairs { position: absolute; right: 16px; bottom: 24px; border: 0; border-radius: 999px; padding: 12px 20px; background: var(--accent); color: #fff; font-weight: 700; box-shadow: 0 2px 10px rgb(0 0 0 / 0.25); }
 
-#toast { position: absolute; left: 50%; bottom: 20px; transform: translate(-50%, 20px); opacity: 0; transition: opacity 0.2s, transform 0.2s; background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 14px; pointer-events: none; z-index: 3; max-width: calc(100% - 32px); }
+#toast { position: absolute; left: 50%; bottom: 96px; transform: translate(-50%, 20px); opacity: 0; transition: opacity 0.2s, transform 0.2s; background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 14px; pointer-events: none; z-index: 3; max-width: calc(100% - 32px); }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 
 /* ---------- panel ---------- */
@@ -159,8 +159,28 @@ textarea { resize: vertical; }
   #panel[data-open='true'] .pane:not([hidden]) { max-height: 46dvh; border-bottom: 1px solid var(--line); }
   #panel[data-open='false'] #tabs button[aria-selected='true'] { border-top-color: transparent; color: var(--muted); }
   .tools button { width: 44px; height: 44px; }
-  #hint { top: auto; bottom: 14px; max-width: calc(100% - 24px); }
-  #walkui ~ #hint { bottom: 14px; }
+  #hint { max-width: calc(100% - 140px); font-size: 13px; }
 }
 
 @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
+
+/* ---------- walk view map ---------- */
+#mapbox { position: absolute; left: 10px; top: 10px; z-index: 2; background: rgb(24 33 31 / 0.78); border-radius: 12px; padding: 6px; width: 132px; color: #fff; }
+#where { margin: 0 2px 4px; font-size: 13px; font-weight: 700; line-height: 1.25; }
+#minimap { display: block; width: 120px; height: 160px; cursor: pointer; touch-action: manipulation; }
+
+/* ---------- selected item toolbar ---------- */
+#itembar { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 3; background: var(--bg); color: var(--ink); border-radius: 14px; box-shadow: 0 4px 18px rgb(0 0 0 / 0.25); padding: 6px 8px 8px; max-width: calc(100% - 16px); }
+#itembar-name { flex: 1; font-size: 14px; font-weight: 700; padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 60px; }
+.ib-head, .ib-row { display: flex; gap: 4px; align-items: center; }
+.ib-head { margin-bottom: 6px; }
+#itembar button { border: 1px solid var(--line); background: var(--soft); border-radius: 10px; min-height: 44px; min-width: 44px; padding: 0 10px; font-weight: 700; font-size: 14px; white-space: nowrap; }
+.ib-row button { flex: 1; }
+#itembar .ib-del { color: #b3261e; }
+#itembar .ib-del.armed { background: #b3261e; color: #fff; border-color: #b3261e; }
+#itembar #itembar-done { background: var(--accent); color: #fff; border-color: var(--accent); }
+.walking #itembar { bottom: 160px; }
+@media (max-width: 420px) { #itembar button { padding: 0 7px; font-size: 13px; } #itembar { width: calc(100% - 16px); } }
+
+/* In the walk view the map sits top left, so the hint moves beside it. */
+.walking #hint { left: 152px; right: 64px; transform: none; max-width: none; border-radius: 12px; text-align: left; }
