@@ -7,14 +7,17 @@ import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { Sky } from 'three/examples/jsm/objects/Sky.js';
+import { EXRLoader } from 'three/examples/jsm/loaders/EXRLoader.js';
 import { N8AOPass } from 'n8ao';
-import { addEdges, buildHouse, type HouseScene } from './house';
-import { configureTextures, skyTexture } from './textures';
+import { buildHouse, LOGIC, proxy, type HouseScene } from './house';
+import { configureTextures, onTextureReady, setEveningMaterials } from './materials';
+import { brightnessAt, light, loadGrid, useGrid, type LightGrid } from './light';
+import { DAY, EVE, makeSky } from './sky';
 import { buildItemGroup } from '../data/catalogue';
 
-const ITEM_EDGE = new THREE.LineBasicMaterial({ color: '#000000', transparent: true, opacity: 0.28 });
+
+/** Rooms by day are far dimmer than the garden; like a photographer, open up for the interior. */
+const DAY_FILL = 2.3;
 
 /** high: full shading and sharp shadows; balanced: half-resolution shading (phones); fast: no extra shading. */
 export type Quality = 'high' | 'balanced' | 'fast';
@@ -53,9 +56,15 @@ export class Viewer {
   private composer: EffectComposer;
   private ao: InstanceType<typeof N8AOPass>;
   private quality: Quality = 'high';
-  private sky: THREE.Texture;
-  private sunDir = new THREE.Vector3();
-  private skyMesh: Sky;
+  private skyMesh = makeSky();
+  private hemi = new THREE.HemisphereLight();
+  /** Lamps on furniture light the room for real in the evening; the few nearest you are lit, with shadows. */
+  private pool: THREE.PointLight[] = [];
+  private grids: { day?: LightGrid; eve?: LightGrid } = {};
+  private envIn: THREE.Texture | null = null;
+  private envOut!: { day: THREE.Texture; eve: THREE.Texture };
+  private exposure = 1;
+  evening = false;
   private bloom: UnrealBloomPass;
   private grade: ShaderPass;
   private grid: THREE.GridHelper;
@@ -77,97 +86,93 @@ export class Viewer {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.75 : 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    // Filmic-but-faithful tone mapping keeps paint and fabric colours true.
-    // Filmic tone mapping, like a game camera: rich contrast, bright skies roll off softly.
+    // Nothing in the house moves except doors, so shadows are only redrawn when something changes.
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
+    // Filmic tone mapping, like a camera: rich contrast, bright skies roll off softly.
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
     el.append(this.renderer.domElement);
     this.renderer.domElement.className = 'gl';
     this.labels = new CSS2DRenderer();
     this.labels.domElement.className = 'labels';
     el.append(this.labels.domElement);
     configureTextures(this.renderer, mobile);
+    onTextureReady(() => (this.dirty = true));
+    this.ray.layers.enableAll();
 
     this.persp = new THREE.PerspectiveCamera(60, 1, 0.05, 400);
     this.walkCam = new THREE.PerspectiveCamera(70, 1, 0.1, 400);
     this.ortho = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 400);
-    this.ortho.layers.enable(1); // outlines only in the plan view
 
-    // Physically based sky (atmospheric scattering) for the background, and the same sky
-    // blurred into an environment map for soft, believable daylight and reflections.
-    const sunDir = new THREE.Vector3(-0.55, 0.5, 0.67).normalize();
-    this.skyMesh = new Sky();
-    this.skyMesh.scale.setScalar(350);
-    const su = this.skyMesh.material.uniforms;
-    su.turbidity.value = 3.2;
-    su.rayleigh.value = 1.9;
-    su.mieCoefficient.value = 0.004;
-    su.mieDirectionalG.value = 0.82;
-    su.sunPosition.value.copy(sunDir);
-    this.scene.add(this.skyMesh);
+    // Outdoors: sun, sky and ground light. Indoors the baked light grid takes over (see light.ts).
+    this.skyMesh.scale.setScalar(300);
+    this.scene.add(this.skyMesh, this.hemi);
     const pmrem = new THREE.PMREMGenerator(this.renderer);
-    const envScene = new THREE.Scene();
-    const envSky = new Sky();
-    envSky.scale.setScalar(100);
-    for (const k of ['turbidity', 'rayleigh', 'mieCoefficient', 'mieDirectionalG']) envSky.material.uniforms[k].value = su[k].value;
-    envSky.material.uniforms.sunPosition.value.copy(sunDir);
-    envScene.add(envSky);
-    envScene.add(new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#e8dccb' })).translateY(-1));
-    // A warm, wall-coloured band round the horizon: chrome, ceramics and glass indoors pick up
-    // room-like reflections instead of a blue sky in every direction.
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(60, 60, 34, 32, 1, true), new THREE.MeshBasicMaterial({ color: '#d8d0c4', side: THREE.BackSide }));
-    band.position.y = 15;
-    envScene.add(band);
-    // Reflections and soft fill come from a neutral room (white ceiling, warm walls) rather than open sky:
-    // indoors, a white lid or a chrome tap should mirror a room, not a blue sky.
-    const room = new RoomEnvironment();
-    room.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined; if (m && m.color && !(m as unknown as { emissive?: unknown }).emissive) m.color.lerp(new THREE.Color('#e9dfd0'), 0.35); });
-    envScene.position.set(0, 0, 0);
-    this.scene.environment = pmrem.fromScene(room, 0.03).texture;
-    this.scene.environmentIntensity = 0.38;
-    pmrem.dispose();
-    this.sky = skyTexture();
+    const outside = (e: boolean) => {
+      const sc = new THREE.Scene(), k = makeSky(), g = e ? EVE : DAY;
+      k.set(e); k.scale.setScalar(50);
+      const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: g.ground.clone().multiplyScalar(2) }));
+      ground.position.y = -3;
+      // rows of brick houses round the horizon
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(40, 40, 11, 40, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 0.14, 0.1).multiplyScalar(e ? 0.05 : 1), side: THREE.BackSide }));
+      band.position.y = 1;
+      sc.add(k, ground, band);
+      return pmrem.fromScene(sc, 0).texture;
+    };
+    this.envOut = { day: outside(false), eve: outside(true) };
+    this.scene.environment = this.envOut.day;
+    // Indoors, chrome, glazed china and varnish mirror a photographed living room (Poly Haven, CC0).
+    new EXRLoader().load('./tex/apartment.exr', (t) => {
+      t.mapping = THREE.EquirectangularReflectionMapping;
+      this.envIn = pmrem.fromEquirectangular(t).texture;
+      t.dispose();
+      this.updateEnvironment();
+    }, undefined, () => {});
 
-    // Late-afternoon sun from the garden side: warm light, long soft shadows,
-    // sunlight pooling through the French doors.
-    this.scene.add(new THREE.HemisphereLight('#f3eee6', '#e9dcc6', 0.85));
-    const fill = new THREE.DirectionalLight('#f1ede6', 0.3);
-    fill.position.set(8, 9, -10);
-    this.scene.add(fill);
-    this.sun = new THREE.DirectionalLight('#ffd7a3', 3.6);
+    this.sun = new THREE.DirectionalLight('#ffffff', 1);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(mobile ? 2048 : 4096, mobile ? 2048 : 4096);
     const sc = this.sun.shadow.camera;
-    sc.left = -15; sc.right = 15; sc.top = 15; sc.bottom = -15; sc.near = 1; sc.far = 80;
-    this.sun.shadow.bias = -0.0003;
-    this.sun.shadow.normalBias = 0.025;
-    this.sun.shadow.radius = 4;
+    sc.left = -12; sc.right = 13; sc.top = 14; sc.bottom = -12; sc.near = 1; sc.far = 70;
+    this.sun.shadow.bias = -0.0002;
+    this.sun.shadow.normalBias = 0.02;
+    this.sun.shadow.radius = 2.5;
     this.scene.add(this.sun, this.sun.target);
-    this.sunDir = sunDir;
+    for (let i = 0; i < 3; i++) {
+      const l = new THREE.PointLight('#ffd3a1', 0, 7, 2);
+      l.castShadow = true;
+      l.shadow.mapSize.set(mobile ? 512 : 1024, mobile ? 512 : 1024);
+      l.shadow.camera.near = 0.06;
+      l.shadow.bias = -0.002; l.shadow.normalBias = 0.02; l.shadow.radius = 5;
+      l.visible = false;
+      this.pool.push(l);
+      this.scene.add(l);
+    }
 
     this.house = buildHouse(def);
     this.scene.add(this.house.root, this.itemsRoot, this.mGroup);
     const c = this.house.bounds.getCenter(new THREE.Vector3());
     this.sun.target.position.set(c.x, 0, c.z);
-    this.sun.position.copy(this.sun.target.position).addScaledVector(this.sunDir, 26);
+    this.sun.position.copy(this.sun.target.position).addScaledVector(DAY.dir, 32);
 
     // Post-processing: ambient occlusion (soft contact shadows in corners and under
     // furniture), anti-aliasing, then tone mapping.
     this.composer = new EffectComposer(this.renderer);
     this.ao = new N8AOPass(this.scene, this.persp, 512, 512);
-    this.ao.configuration.aoRadius = 0.9;
+    (this.ao as unknown as { beautyRenderTarget: THREE.WebGLRenderTarget }).beautyRenderTarget.samples = 4;
+    this.ao.configuration.aoRadius = 0.6;
     this.ao.configuration.distanceFalloff = 0.6;
     this.ao.configuration.intensity = 3.5;
     this.ao.configuration.gammaCorrection = false;
     this.ao.setQualityMode('Medium');
     this.composer.addPass(this.ao);
     // A soft glow around bright windows, lamps and sunlit surfaces.
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.28, 0.55, 0.92);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.16, 0.6, 1.0);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
     // Colour grade: a touch more contrast and saturation, warm highlights, cool shadows, gentle vignette.
     this.grade = new ShaderPass({
-      uniforms: { tDiffuse: { value: null }, contrast: { value: 1.07 }, saturation: { value: 1.12 }, vignette: { value: 0.28 } },
+      uniforms: { tDiffuse: { value: null }, contrast: { value: 1.03 }, saturation: { value: 1.06 }, vignette: { value: 0.22 } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `
         uniform sampler2D tDiffuse; uniform float contrast, saturation, vignette; varying vec2 vUv;
@@ -177,8 +182,6 @@ export class Viewer {
           float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
           col = mix(vec3(l), col, saturation);
           col = (col - 0.5) * contrast + 0.5;
-          col += vec3(0.006, 0.002, -0.004) * (1.0 - l);        // neutral, slightly warm shadows
-          col *= mix(vec3(1.0), vec3(1.035, 1.0, 0.955), l);     // warm highlights
           vec2 d = vUv - 0.5;
           col *= 1.0 - vignette * dot(d, d) * 1.5;
           gl_FragColor = vec4(clamp(col, 0.0, 1.0), c.a);
@@ -269,9 +272,8 @@ export class Viewer {
   setQuality(q: Quality) {
     this.quality = q;
     this.ao.configuration.halfRes = q !== 'high';
-    this.bloom.strength = q === 'high' ? 0.28 : 0.2;
-    this.ao.configuration.intensity = q === 'high' ? 3.5 : 2.4;
-    this.ao.configuration.aoRadius = q === 'high' ? 0.9 : 0.7;
+    this.ao.configuration.intensity = q === 'high' ? 2.6 : 2.1;
+    this.ao.configuration.aoRadius = 0.6;
     this.ao.setQualityMode('Medium');
     this.ao.configuration.denoiseRadius = q === 'high' ? 12 : 8;
     const size = q === 'high' ? 4096 : q === 'balanced' ? 2048 : 1024;
@@ -280,6 +282,7 @@ export class Viewer {
       this.sun.shadow.map?.dispose();
       this.sun.shadow.map = null as unknown as THREE.WebGLRenderTarget;
     }
+    this.renderer.shadowMap.needsUpdate = true;
     this.dirty = true;
   }
 
@@ -290,15 +293,150 @@ export class Viewer {
     this.plan.enabled = m === 'plan';
     this.hoverRing.visible = false;
     if (m === 'walk') this.walker.enter();
-    this.scene.background = m === 'plan' ? new THREE.Color('#e9ece7') : this.sky;
-    this.skyMesh.visible = m !== 'plan';
-    this.scene.fog = m === 'plan' ? null : new THREE.Fog('#cfdbe4', 70, 260);
-    // Long sun shadows read as clutter on a floor plan.
-    this.sun.castShadow = m !== 'plan';
-    this.sun.intensity = m === 'plan' ? 2.0 : 3.6;
+    this.updateLight();
     this.applyVisibility();
     this.fit(true);
     this.dirty = true;
+  }
+
+  /** Day or evening: which light is on, what the lamps, windows and sky do. */
+  setEvening(on: boolean) {
+    this.evening = on;
+    setEveningMaterials(on);
+    this.updateLight();
+    if (on && !this.grids.eve) this.loadLight('eve');
+  }
+  async loadLight(k: 'day' | 'eve') {
+    try {
+      this.grids[k] = await loadGrid(`./light/${k}.bin`);
+    } catch { return; }
+    this.updateLight();
+  }
+  private updateLight() {
+    const plan = this.mode === 'plan', eve = this.evening && !plan, S = eve ? EVE : DAY;
+    this.scene.background = plan ? new THREE.Color('#e4e6e1') : null;
+    this.skyMesh.visible = !plan;
+    this.skyMesh.set(eve);
+    this.scene.fog = plan ? null : new THREE.Fog(S.horizon.clone().multiplyScalar(0.8), 45, 300);
+    this.sun.color.copy(S.sun);
+    this.sun.intensity = eve ? 0 : plan ? 0.35 : 1;
+    this.sun.visible = !eve;
+    this.sun.castShadow = !plan;
+    this.hemi.color.copy(S.horizon).lerp(S.top, 0.3);
+    this.hemi.groundColor.copy(S.ground);
+    this.hemi.intensity = eve ? 6 : 1.7;
+    light.giGain.value.set(eve ? 1 : DAY_FILL, eve ? 1 : 0.68);
+    this.forgetViews();
+    if (eve ? this.grids.eve : this.grids.day) useGrid((eve ? this.grids.eve : this.grids.day)!);
+    this.placeLamps(true);
+    this.updateEnvironment();
+    this.renderer.shadowMap.needsUpdate = true;
+    this.exposure = 0;
+    this.dirty = true;
+  }
+  private inside = false;
+  private updateEnvironment() {
+    const eve = this.evening && this.mode !== 'plan';
+    this.inside = this.mode === 'plan' || (this.mode === 'walk' && brightnessAt(this.walkCam.position) !== null);
+    const room = this.mode === 'walk' && this.inside ? this.roomAt(this.walkCam.position) : null;
+    const own = room ? this.reflections(room) : null;
+    const e = own?.tex ?? (this.inside && this.envIn ? this.envIn : eve ? this.envOut.eve : this.envOut.day);
+    light.giRef.value = own ? own.level : this.inside ? 3.1 : eve ? 2 : 0.6;
+    if (this.scene.environment !== e) { this.scene.environment = e; this.dirty = true; }
+    this.scene.environmentIntensity = 1;
+    light.giOut.value = this.inside && this.envIn ? (eve ? 0.015 : 0.7) : 1;
+  }
+  private roomAt(p: THREE.Vector3) {
+    const lv = p.y > this.def.levels[1].y ? 1 : 0;
+    return this.def.rooms.find((r) => r.level === lv && r.rects.some(([x, z, w, d]) => p.x >= x - 0.1 && p.x <= x + w + 0.1 && p.z >= z - 0.1 && p.z <= z + d + 0.1)) ?? null;
+  }
+  /** What mirrors, chrome and glass see: a picture taken all round from the middle of the room you're in. */
+  private views = new Map<string, { tex: THREE.Texture; rt: THREE.WebGLRenderTarget; level: number }>();
+  private taking = false;
+  private reflections(room: HouseDef['rooms'][number]) {
+    const key = `${room.name}${room.level}${this.evening ? 'e' : 'd'}`, hit = this.views.get(key);
+    if (hit) return hit;
+    if (this.taking || !(this.evening ? this.grids.eve : this.grids.day)) return null;
+    this.taking = true;
+    const [x, z, w, d] = room.rects[0], y = this.def.levels[room.level].y + 1.45, at = new THREE.Vector3(x + w / 2, y, z + d / 2);
+    if (at.distanceTo(this.walkCam.position) > 2.2) at.lerp(this.walkCam.position, 0.4);
+    const rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType }), cam = new THREE.CubeCamera(0.12, 120, rt);
+    cam.position.copy(at);
+    const hide = [this.selHelper, this.hoverRing, this.grid], was = hide.map((o) => o.visible);
+    hide.forEach((o) => (o.visible = false));
+    if (this.envIn) this.scene.environment = this.envIn;
+    light.giRef.value = 3.1;
+    cam.update(this.renderer, this.scene);
+    hide.forEach((o, i) => (o.visible = was[i]));
+    const pm = new THREE.PMREMGenerator(this.renderer), out = pm.fromCubemap(rt.texture);
+    pm.dispose(); rt.dispose();
+    const v = { tex: out.texture, rt: out, level: Math.max(0.05, brightnessAt(at) ?? 1) };
+    this.views.set(key, v);
+    this.taking = false;
+    return v;
+  }
+  private forgetViews() { for (const v of this.views.values()) v.rt.dispose(); this.views.clear(); }
+  /** Puts the pool of real lights in the furniture lamps closest to the viewer. */
+  private lampKey = '';
+  private placeLamps(force = false) {
+    if (!this.evening || this.mode === 'plan') { for (const l of this.pool) l.visible = false; this.lampKey = ''; return; }
+    const eye = this.mode === 'walk' ? this.walkCam.position : this.orbit.target, all: { p: THREE.Vector3; w: number; d: number }[] = [];
+    for (const g of this.itemGroups.values()) if (g.visible) g.traverse((o) => { if (o.userData.lamp) { const p = o.getWorldPosition(new THREE.Vector3()); all.push({ p, w: o.userData.lamp, d: p.distanceTo(eye) + Math.abs(p.y - eye.y) * 3 }); } });
+    all.sort((a, b) => a.d - b.d);
+    const use = all.slice(0, this.pool.length), key = use.map((l) => l.p.toArray().map((v) => v.toFixed(2))).sort().join();
+    if (key === this.lampKey && !force) return;
+    this.lampKey = key;
+    this.pool.forEach((l, i) => { const u = use[i]; l.visible = true; l.intensity = u ? u.w * 1.5 : 0; if (u) l.position.copy(u.p); });
+    this.renderer.shadowMap.needsUpdate = true;
+    this.dirty = true;
+  }
+  /** Like an eye or a camera, the picture brightens indoors and settles outside. */
+  private expose(dt: number): boolean {
+    const eve = this.evening && this.mode !== 'plan';
+    let want: number;
+    if (this.mode === 'walk') {
+      const f = this.walker.forward(), p = this.walkCam.position, b0 = brightnessAt(p), b1 = brightnessAt(p.clone().addScaledVector(f, 1.1));
+      if (b0 === null) want = eve ? 3 : 0.62;
+      else { const b = b0 * 0.45 + (b1 ?? b0) * 0.55; want = eve ? THREE.MathUtils.clamp(1.15 / (b + 0.18), 0.75, 3.2) : THREE.MathUtils.clamp(1.9 / (b + 0.2), 0.95, 3.8); }
+    } else want = this.mode === 'plan' ? 2.3 : this.floor === 'all' ? (eve ? 1.6 : 0.62) : eve ? 1.25 : 1.15;
+    if (!this.exposure) this.exposure = want;
+    const e = this.exposure + (want - this.exposure) * Math.min(1, dt * 2.2);
+    const moved = Math.abs(want - e) > 0.004;
+    this.exposure = moved ? e : want;
+    this.renderer.toneMappingExposure = this.exposure;
+    return moved;
+  }
+  /** Everything built in, as coloured triangles, for tools/bake.c. */
+  bakeScene(evening: boolean): Float32Array {
+    const S = evening ? EVE : DAY, tri: number[] = [], v = new THREE.Vector3(), c = new THREE.Color(), H = this.house;
+    H.root.updateMatrixWorld(true);
+    H.root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || m.userData.proxy) return;
+      if (H.doors.some((d) => { for (let p: THREE.Object3D | null = m; p; p = p.parent) if (p === d.leaf) return !/front/.test(d.leaf.name) && d.centre.z > 0.01 && d.centre.z < 7.39; return false; })) return; // inner doors stand open
+      const logicOnly = m.layers.mask === 1 << LOGIC;
+      if (logicOnly) return;
+      const mt = m.material as THREE.MeshStandardMaterial;
+      if (mt.transparent || mt.userData.glass || m.userData.sheer) return;
+      c.copy(mt.userData.albedo instanceof THREE.Color ? mt.userData.albedo : mt.color); // (a cloned material's userData loses its class)
+      const g = m.geometry, p = g.getAttribute('position'), ix = g.index, n = ix ? ix.count : p.count;
+      const shadeCloth = mt.side === THREE.DoubleSide && mt.emissive.r > 0.5;
+      if (shadeCloth || mt.userData.glow) return;
+      const big = g.boundingBox ?? (g.computeBoundingBox(), g.boundingBox!);
+      void big;
+      for (let i = 0; i < n; i += 3) {
+        const q: number[] = [];
+        for (let k = 0; k < 3; k++) { v.fromBufferAttribute(p, ix ? ix.getX(i + k) : i + k).applyMatrix4(m.matrixWorld); q.push(v.x, v.y, v.z); }
+        tri.push(...q, Math.min(0.92, c.r), Math.min(0.92, c.g), Math.min(0.92, c.b), 0, 0, 0);
+      }
+    });
+    // rooms without a window have their light on in the day too
+    const lamps = evening ? H.lamps : H.lamps.filter((l) => l.kind === 'flush' || (l.y > 2.7 && l.x > 2.9 && l.x < 3.3)), out = new Float32Array(17 + tri.length + lamps.length * 7), I = new Int32Array(out.buffer);
+    I[0] = tri.length / 15; I[1] = lamps.length;
+    out.set([...S.dir.toArray(), S.sun.r, S.sun.g, S.sun.b, ...S.top.toArray(), ...S.horizon.toArray(), ...S.ground.toArray()], 2);
+    out.set(tri, 17);
+    lamps.forEach((l, i) => out.set([l.x, l.y, l.z, ...(l.kind === 'pendant' ? [1.36, 1.06, 0.74] : [1.42, 1.4, 1.34]).map((v) => v * (evening ? 1 : 0.16)), l.kind === 'pendant' ? 0 : 1], 17 + tri.length + i * 7));
+    return out;
   }
 
   setFloor(f: Floor) {
@@ -337,9 +475,22 @@ export class Viewer {
     for (const [id, g] of this.itemGroups) {
       const it = s.items.get(id);
       g.visible = !!it && !s.isHidden(it.layer) && (it.level === 0 || upper);
+      // Indoors you can't see the furniture on the other floor, except up or down the stair well.
+      if (g.visible && it && this.mode === 'walk' && this.zone !== 'both' && it.level !== this.zone && !/^print/.test(it.type)) g.visible = false;
     }
+    if (this.mode === 'walk') for (const f of this.house.fittings.children) if (this.zone === 0 && f.userData.fittingLevel === 1) f.visible = false;
     this.updateSelection();
+    this.placeLamps(true);
+    this.renderer.shadowMap.needsUpdate = true;
     this.dirty = true;
+  }
+
+  /** Which floor's contents can be seen from where you stand when walking. */
+  private zone: 0 | 1 | 'both' = 'both';
+  private updateZone() {
+    const p = this.walkCam.position, up = this.def.levels[1].y, foot = p.y - 1.6, inside = brightnessAt(p) !== null;
+    const z = !inside || (foot > 0.25 && foot < up - 0.1) ? 'both' : foot >= up - 0.1 ? 1 : 0;
+    if (z !== this.zone) { this.zone = z; this.applyVisibility(); }
   }
 
   // ---------- items ----------
@@ -359,16 +510,22 @@ export class Viewer {
       g.position.set(it.x, this.house.groundY(it.x, it.z, it.level) + it.elev, it.z);
       g.rotation.y = THREE.MathUtils.degToRad(-it.rot);
       g.userData.itemId = id;
-      addEdges(g, ITEM_EDGE, 30);
       g.traverse((o) => (o.userData.itemId = id));
       this.itemsRoot.add(g);
       this.itemGroups.set(id, g);
     }
     if (this.selected && !s.items.has(this.selected)) this.select(null);
+    // Walking bumps into a plain box round each piece, not into every cushion.
+    this.forgetViews();
     this.itemObstacles = [];
     for (const [id, g] of this.itemGroups) {
       const it = s.items.get(id)!;
-      if (it.h > 0.3 && it.elev < 1) g.traverse((o) => (o as THREE.Mesh).isMesh && this.itemObstacles.push(o));
+      if (it.h <= 0.3 || it.elev >= 1) continue;
+      const m = proxy(new THREE.Box3(new THREE.Vector3(-it.w / 2, 0, -it.d / 2), new THREE.Vector3(it.w / 2, it.h, it.d / 2)));
+      m.userData.itemId = id;
+      m.applyMatrix4(new THREE.Matrix4().compose(g.position, g.quaternion, g.scale));
+      m.updateMatrixWorld(true);
+      this.itemObstacles.push(m);
     }
     this.applyVisibility();
   }
@@ -452,7 +609,7 @@ export class Viewer {
     this.composer.setSize(w, h);
     this.labels.setSize(w, h);
     this.persp.aspect = w / h;
-    this.persp.fov = w < h ? 72 : 60;
+    this.persp.fov = w < h ? 60 : 45;
     this.persp.updateProjectionMatrix();
     this.walkCam.aspect = w / h;
     this.walkCam.fov = w < h ? 80 : 70;
@@ -691,11 +848,13 @@ export class Viewer {
       }
     } else if (this.mode === 'orbit') need = this.orbit.update() || need;
     else need = this.plan.update() || need;
-    if (this.animateDoors(dt)) need = true;
+    if (this.animateDoors(dt)) { need = true; this.renderer.shadowMap.needsUpdate = true; }
+    if (this.mode === 'walk' && need) { this.updateZone(); this.placeLamps(); this.updateEnvironment(); }
+    if (this.expose(dt)) need = true;
     if (!need) return;
     this.dirty = false;
     if (this.selected) this.updateSelection();
-    if (this.quality !== 'fast' && this.mode !== 'plan') {
+    if (this.quality !== 'fast') {
       this.ao.camera = this.camera;
       this.composer.render();
     } else {

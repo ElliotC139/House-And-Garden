@@ -229,6 +229,8 @@ interface Prefs {
   active: string; // layer new items go on
   units: 'metric' | 'imperial';
   quality?: 'high' | 'balanced' | 'fast';
+  /** Show the house in the evening, lamps on. */
+  evening?: boolean;
 }
 
 export class Store {
@@ -248,6 +250,7 @@ export class Store {
       if (Array.isArray(p.hidden)) this.prefs.hidden = p.hidden.filter((x: unknown) => typeof x === 'string');
       if (typeof p.active === 'string') this.prefs.active = p.active;
       if (p.units === 'imperial') this.prefs.units = 'imperial';
+      if (p.evening === true) this.prefs.evening = true;
       if (p.quality === 'high' || p.quality === 'balanced' || p.quality === 'fast') this.prefs.quality = p.quality;
     } catch {
       /* defaults */

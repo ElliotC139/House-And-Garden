@@ -21,7 +21,9 @@ export interface Opening {
   /** For doors: which end the hinges are at ('from' is the default). */
   hinge?: 'from' | 'to';
   /** Something hung on the room side of the door. */
-  decor?: 'shoes' | 'coats';
+  decor?: 'shoes' | 'coats' | 'robes' | 'bag';
+  /** Windows: height of a cross rail with a fixed pane below it. */
+  transom?: number;
 }
 
 export interface Wall {
@@ -31,7 +33,8 @@ export interface Wall {
   t: number; // thickness
   h?: number; // height (defaults to the level's storey height)
   external?: boolean;
-  low?: boolean; // balustrade / half wall
+  /** Height the wall starts at, for walls hung over the stairs. */
+  base?: number;
   openings?: Opening[];
 }
 
@@ -97,7 +100,19 @@ export interface GroundArea {
   rect: Rect;
 }
 
+/** A plastered box: pipe boxing, piers, the raised floor over the stairs. */
+export interface Block {
+  level: number;
+  rect: Rect;
+  y0: number;
+  y1: number;
+  top?: Finish;
+  tiled?: boolean;
+}
+
 export interface Fence {
+  /** Which side shows the rails and posts (looking from a to b: 1 left, -1 right). */
+  rails?: 1 | -1;
   a: [number, number];
   b: [number, number];
   h: number;
@@ -117,6 +132,18 @@ export interface Finishes {
   floors: Record<string, string>; // by Room.finish
 }
 
+export interface Backdrop {
+  rect: Rect;
+  eaves: number;
+  rise: number;
+  ridge: 'x' | 'z';
+  /** Window rows (sill heights) and how many across, on the side facing us. */
+  rows: number[];
+  cols: number;
+  faces: 1 | -1; // which z side the windows are on
+  roof: string;
+}
+
 export interface HouseDef {
   name: string;
   summary: string;
@@ -129,6 +156,7 @@ export interface HouseDef {
   /** Holes in upper floors for the stairs. */
   holes: { level: number; rect: Rect }[];
   balustrades: Balustrade[];
+  blocks: Block[];
   /** Where "Go upstairs / downstairs" puts you: [x, z, yawDeg]. */
   stairSpots: { bottom: [number, number, number]; top: [number, number, number] };
   roof: { pitchDeg: number; overhang: number; outer: Rect; plateY: number; ridge: 'x' | 'z' };
@@ -138,6 +166,8 @@ export interface HouseDef {
   canopy?: { x0: number; x1: number; depth: number; y: number };
   /** Houses either side (outer footprints), drawn as plain blocks. */
   neighbours: Rect[];
+  /** Buildings further off, seen over the fence and across the road. */
+  backdrop: Backdrop[];
   ground: GroundArea[];
   fences: Fence[];
   /** Where the walk view starts: [x, z, yawDeg] (yaw 180 = facing into the house). */

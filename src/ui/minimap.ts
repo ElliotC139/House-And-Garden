@@ -156,8 +156,8 @@ export class Minimap {
       cur = b;
     }
     segs.push([cur, hi + ext]);
-    g.strokeStyle = w.low ? '#9a948c' : '#2b2b2b';
-    g.lineWidth = Math.max(1.2, w.t * s * (w.low ? 0.6 : 1));
+    g.strokeStyle = '#2b2b2b';
+    g.lineWidth = Math.max(1.2, w.t * s);
     g.lineCap = 'butt';
     for (const [a, b] of segs) {
       if (b - a < 0.01) continue;

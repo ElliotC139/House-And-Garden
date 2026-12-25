@@ -24,6 +24,7 @@ export class Walker {
   private moved = true;
 
   constructor(private v: Viewer) {
+    this.ray.layers.enableAll();
     addEventListener('keydown', (e) => {
       if (v.mode !== 'walk' || isTyping(e)) return;
       const k = e.key.toLowerCase();
@@ -198,7 +199,7 @@ export class Walker {
     for (const hgt of [0.5, 1.2]) {
       this.ray.set(new THREE.Vector3(this.pos.x, this.pos.y + hgt, this.pos.z), dir);
       this.ray.far = far;
-      const h = this.ray.intersectObjects(obstacles, false).find((x) => this.v.shown(x.object));
+      const h = this.ray.intersectObjects(obstacles, false).find((x) => this.v.shown(x.object) && (!x.object.userData.itemId || !!this.v.itemGroups.get(x.object.userData.itemId)?.visible));
       if (h) return h.distance;
     }
     return null;

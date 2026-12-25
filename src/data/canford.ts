@@ -84,74 +84,87 @@ const CUP_END = 4.4; // back wall of the under-stairs cupboard
 const B2 = 2.55; // back wall of bedroom 2
 const B1 = 4.33; // front wall of bedroom 1 (the bathroom sits between)
 
+const WC = 3.5; // hall wall of the cloakroom
+const BATH = 2.32; // landing wall of the bathroom
+const LIFT = 0.17; // how far the ceiling over the bottom of the stairs is raised into the cupboard above
+
 // ---------- built-in fittings ----------
 const UNIT = '#f1f1ef';
+const SHADE = '#efe6d6';
+const sw = (level: number, x: number, z: number, rot: number, elev = 1.15): Fitting => ({ type: 'socket', name: 'Light switch', level, x, z, rot, w: 0.086, elev });
+const sk = (level: number, x: number, z: number, rot: number, elev = 0.4): Fitting => ({ type: 'socket', name: 'Socket', level, x, z, rot, elev });
 const fittings: Fitting[] = [
-  // Kitchen: U-shaped, white units with black bar handles. Sink under the front window,
-  // oven and hob on the far wall opposite the doorway, fridge freezer in the back corner by the hall wall.
+  // Kitchen, white units with black bow handles. Sink under the front window. Along the party wall from the
+  // front: dishwasher, oven and hob, then a single cupboard into the corner. Along the hall wall: drawers, fridge freezer.
   { type: 'base', name: 'Corner unit', level: 0, x: 0.3, z: 0.3, w: 0.6, d: 0.6, color: UNIT },
   { type: 'sink', name: 'Sink', level: 0, x: 1.1, z: 0.3, w: 1.0, d: 0.6, color: UNIT },
   { type: 'base', name: 'Base unit', level: 0, x: 1.725, z: 0.3, w: 0.25, d: 0.6, color: UNIT },
-  { type: 'base', name: 'Base unit', level: 0, x: 0.3, z: 0.75, rot: 270, w: 0.3, d: 0.6, color: UNIT },
-  { type: 'hob', name: 'Oven and hob', level: 0, x: 0.3, z: 1.2, rot: 270, w: 0.6, d: 0.6, color: UNIT },
-  { type: 'drawerunit', name: 'Drawers', level: 0, x: 0.3, z: 1.8, rot: 270, w: 0.6, d: 0.6, color: UNIT },
-  { type: 'base', name: 'Base unit', level: 0, x: 0.3, z: 2.26, rot: 270, w: 0.32, d: 0.6, color: UNIT },
+  { type: 'dishwasher', name: 'Integrated dishwasher', level: 0, x: 0.3, z: 0.9, rot: 270, w: 0.6, d: 0.6, color: UNIT },
+  { type: 'hob', name: 'Oven and hob', level: 0, x: 0.3, z: 1.5, rot: 270, w: 0.6, d: 0.6, color: UNIT },
+  { type: 'base', name: 'Base unit', level: 0, x: 0.3, z: 2.11, rot: 270, w: 0.62, d: 0.6, color: UNIT },
   { type: 'base', name: 'Corner unit', level: 0, x: 0.3, z: 2.72, rot: 180, w: 0.6, d: 0.6, color: UNIT },
-  { type: 'drawerunit', name: 'Drawers', level: 0, x: 0.93, z: 2.72, rot: 180, w: 0.65, d: 0.6, color: UNIT },
+  { type: 'drawerunit', name: 'Drawers', level: 0, x: 0.925, z: 2.72, rot: 180, w: 0.65, d: 0.6, color: UNIT },
   { type: 'tall', name: 'Fridge freezer', level: 0, x: 1.55, z: 2.72, rot: 180, w: 0.6, d: 0.6, h: 2.17, color: UNIT },
-  { type: 'wallunit', name: 'Wall unit', level: 0, x: 0.165, z: 0.75, rot: 270, w: 0.3, d: 0.33, h: 0.72, elev: 1.45, color: UNIT },
-  { type: 'hood', name: 'Extractor', level: 0, x: 0.165, z: 1.2, rot: 270, w: 0.6, d: 0.33, h: 0.3, elev: 1.87, color: UNIT },
-  { type: 'wallunit', name: 'Wall units', level: 0, x: 0.165, z: 1.95, rot: 270, w: 0.9, d: 0.33, h: 0.72, elev: 1.45, color: UNIT },
-  { type: 'wallunit', name: 'Wall unit', level: 0, x: 0.47, z: 2.86, rot: 180, w: 0.6, d: 0.33, h: 0.72, elev: 1.45, color: UNIT },
-  { type: 'splashback', name: 'Splashback', level: 0, x: 0.01, z: 1.2, rot: 270, w: 0.6, d: 0.01, h: 0.55, elev: 0.91, color: '#c7cbce' },
-  { type: 'panrail', name: 'Hanging pan rack', level: 0, x: 0.95, z: 2.82, rot: 180, w: 0.6, d: 0.1, h: 0.9, elev: 1.5, color: '#1b1b1b' },
-  { type: 'venetian', name: 'Venetian blind', level: 0, x: 1.075, z: 0.04, w: 1.1, d: 0.05, h: 0.55, elev: 1.55, color: '#f4f2ee' },
-  // Downstairs WC: toilet under the window, little basin opposite it, towel radiator on the party wall
-  { type: 'toilet', level: 0, x: 4.3, z: 0.34, color: '#ffffff' },
-  { type: 'cloakbasin', name: 'Cloakroom basin', level: 0, x: 4.47, z: 1.15, rot: 180, w: 0.4, d: 0.25, color: '#ffffff' },
-  { type: 'towelrail', level: 0, x: 4.69, z: 0.78, rot: 90, w: 0.4, h: 0.8, color: '#f4f4f2' },
-  { type: 'wallshelf', name: 'Shelf over the towel rail', level: 0, x: 4.65, z: 0.78, rot: 90, w: 0.42, d: 0.14, h: 0.03, elev: 1.3, color: '#8a6440' },
-  // Bathroom: from the door, the bath runs along the left-hand wall with a shower screen at the far end;
-  // basin (mirror and shelf niche above) and WC side by side on the far wall; towel radiator by the door.
-  { type: 'bath', level: 1, x: 0.86, z: B1 - 0.4, w: 1.7, d: 0.7, color: '#ffffff' },
-  { type: 'bathscreen', name: 'Shower screen', level: 1, x: 0.45, z: B1 - 0.76, w: 0.8, d: 0.02, h: 1.4, elev: 0.55, color: '#bfe3f2' },
-  { type: 'basin', level: 1, x: 0.24, z: B2 + 0.88, rot: 270, w: 0.55, d: 0.44, color: '#ffffff' },
-  { type: 'toilet', level: 1, x: 0.34, z: B2 + 0.31, rot: 270, color: '#ffffff' },
-  { type: 'niche', name: 'Recessed shelf', level: 1, x: 0.05, z: B2 + 0.62, rot: 90, w: 1.0, d: 0.1, h: 0.32, elev: 1.15, color: '#f6f6f4' },
-  { type: 'towelrail', level: 1, x: 1.55, z: B2 + 0.09, w: 0.5, h: 1.2, color: '#c8ccd0' },
-  { type: 'tiles', name: 'Wall tiles', level: 1, x: 0.86, z: B1 - 0.045, w: 1.7, d: 0.01, h: 1.85, elev: 0.55, color: '#f4f4f2' },
-  { type: 'tiles', name: 'Wall tiles', level: 1, x: 0.01, z: (B1 + B2) / 2, rot: 90, w: B1 - B2 - 0.1, d: 0.01, h: 2.4, color: '#f4f4f2' },
-  { type: 'tiles', name: 'Wall tiles', level: 1, x: 1.225, z: B2 + 0.056, w: 2.43, d: 0.01, h: 2.4, color: '#f4f4f2' },
-  { type: 'tiles', name: 'Wall tiles', level: 1, x: 2.444, z: (3.48 + B1 - 0.05) / 2, rot: 270, w: B1 - 0.05 - 3.48, d: 0.01, h: 2.4, color: '#f4f4f2' },
+  { type: 'wallunit', name: 'Boiler cupboard', level: 0, x: 0.2, z: 0.36, rot: 270, w: 0.6, d: 0.4, h: 0.92, elev: 1.42, color: UNIT },
+  { type: 'wallunit', name: 'Wall unit', level: 0, x: 0.165, z: 0.93, rot: 270, w: 0.54, d: 0.33, h: 0.72, elev: 1.45, color: UNIT },
+  { type: 'hood', name: 'Extractor', level: 0, x: 0.165, z: 1.5, rot: 270, w: 0.6, d: 0.33, h: 0.5, elev: 1.67, color: UNIT },
+  { type: 'wallunit', name: 'Wall units', level: 0, x: 0.165, z: 2.3, rot: 270, w: 1.0, d: 0.33, h: 0.72, elev: 1.45, color: UNIT },
+  { type: 'splashback', name: 'Splashback', level: 0, x: 0.005, z: 1.5, rot: 270, w: 0.6, d: 0.008, h: 0.76, elev: 0.91, color: '#c7cbce' },
+  { type: 'panrail', name: 'Hanging pan rack', level: 0, x: 0.86, z: 2.72, rot: 180, w: 0.62, d: 0.1, h: 0.9, elev: 1.5, color: '#1b1b1b' },
+  { type: 'venetian', name: 'Venetian blind', level: 0, x: 1.115, z: -0.03, w: 0.85, d: 0.05, h: 1.0, elev: 1.08, color: '#f4f2ee' },
+  // Downstairs WC: toilet under the window, little basin in the corner opposite, panel radiator beside it with the towel shelf over
+  { type: 'toilet', level: 0, x: 4.2, z: 0.34, color: '#ffffff' },
+  { type: 'cloakbasin', name: 'Cloakroom basin', level: 0, x: 4.51, z: 1.15, rot: 180, w: 0.42, d: 0.3, color: '#ffffff' },
+  { type: 'radiator', level: 0, x: 3.93, z: 1.25, rot: 180, w: 0.5, h: 0.5, d: 0.08, elev: 0.2, color: '#f4f4f2' },
+  { type: 'wallshelf', name: 'Towel shelf', level: 0, x: 3.93, z: 1.2, rot: 180, w: 0.42, d: 0.17, h: 0.025, elev: 1.42, color: '#8a6440' },
+  // Bathroom: from the door, the bath runs along the left with a folding screen at the far end; half-pedestal
+  // basin and WC side by side under a tiled ledge on the far wall; tall chrome radiator on the right.
+  { type: 'bath', level: 1, x: 0.86, z: B1 - 0.4, w: 1.7, d: 0.7, color: '#ffffff', rot: 180 },
+  { type: 'bathscreen', name: 'Shower screen', level: 1, x: 0.44, z: B1 - 0.73, w: 0.82, d: 0.02, h: 1.45, elev: 0.555, color: '#bfe3f2' },
+  { type: 'showerset', name: 'Shower', level: 1, x: 0.012, z: B1 - 0.4, rot: 270, w: 0.3, d: 0.02, h: 0.95, elev: 1.0 },
+  { type: 'ledge', name: 'Tiled ledge', level: 1, x: 0.07, z: (B2 + 0.05 + B1 - 0.75) / 2, rot: 270, w: B1 - B2 - 0.8, d: 0.14, h: 2.4 },
+  { type: 'basin', level: 1, x: 0.35, z: B2 + 0.74, rot: 270, w: 0.52, d: 0.42, color: '#ffffff' },
+  { type: 'toilet', level: 1, x: 0.47, z: B2 + 0.29, rot: 270, w: 0.36, d: 0.64, color: '#ffffff' },
+  { type: 'towelrail', level: 1, x: 1.35, z: B2 + 0.13, w: 0.5, h: 1.25, elev: 0.35, d: 0.08, color: '#c8ccd0' },
+  { type: 'tiles', name: 'Wall tiles', level: 1, x: BATH / 2 - 0.025, z: B1 - 0.054, rot: 180, w: BATH - 0.05, d: 0.008, h: 2.4, color: '#f4f4f2' },
+  { type: 'tiles', name: 'Wall tiles', level: 1, x: 0.004, z: B1 - 0.4, rot: 270, w: 0.7, d: 0.008, h: 2.4, color: '#f4f4f2' },
+  { type: 'tiles', name: 'Wall tiles', level: 1, x: BATH / 2 - 0.025, z: B2 + 0.054, w: BATH - 0.05, d: 0.008, h: 2.4, color: '#f4f4f2' },
+  { type: 'ceilinglight', level: 1, x: 1.15, z: 3.4, w: 0.32 },
   // En suite: long and narrow beside the stairs. Small shower at the front end, towel rail and basin opposite the door, WC at the back.
-  { type: 'shower', level: 1, x: 4.35, z: 5.18, rot: 90, w: 0.76, d: 0.76, color: '#ffffff' },
-  { type: 'towelrail', level: 1, x: 4.69, z: 5.95, rot: 90, color: '#c8ccd0' },
-  { type: 'basin', level: 1, x: 4.5, z: 6.55, rot: 90, w: 0.5, d: 0.4, color: '#ffffff' },
-  { type: 'toilet', level: 1, x: 3.65, z: D - 0.34, rot: 180, color: '#ffffff' },
-  { type: 'tiles', name: 'Wall tiles', level: 1, x: 4.725, z: (4.8 + D) / 2, rot: 270, w: D - 4.8, d: 0.01, h: 2.4, color: '#f4f4f2' },
-  { type: 'tiles', name: 'Wall tiles', level: 1, x: 3.93, z: D - 0.006, rot: 180, w: 1.56, d: 0.01, h: 2.4, color: '#f4f4f2' },
-  { type: 'tiles', name: 'Wall tiles', level: 1, x: 3.93, z: 4.806, w: 1.56, d: 0.01, h: 2.4, color: '#f4f4f2' },
-  // The cupboard over the stairs: full-height door, its bottom half filled by the boxed-in stairs below
-  { type: 'box', name: 'Stair bulkhead', level: 1, x: 4.09, z: 1.69, w: 1.28, d: 1.07, h: 0.9, color: '#f4f2ee' },
+  { type: 'shower', level: 1, x: 4.33, z: 5.2, w: 0.78, d: 0.78, h: 2.0, color: '#ffffff' },
+  { type: 'towelrail', level: 1, x: 4.66, z: 5.95, rot: 90, w: 0.5, h: 1.1, elev: 0.35, d: 0.08, color: '#c8ccd0' },
+  { type: 'basin', level: 1, x: 4.53, z: 6.55, rot: 90, w: 0.48, d: 0.4, color: '#ffffff' },
+  { type: 'toilet', level: 1, x: 3.92, z: D - 0.34, rot: 180, w: 0.36, d: 0.66, color: '#ffffff' },
+  { type: 'tiles', name: 'Wall tiles', level: 1, x: 4.726, z: (4.8 + D) / 2, rot: 90, w: D - 4.8, d: 0.008, h: 2.4, color: '#f4f4f2' },
+  { type: 'tiles', name: 'Wall tiles', level: 1, x: 3.955, z: D - 0.004, rot: 180, w: 1.55, d: 0.008, h: 2.4, color: '#f4f4f2' },
+  { type: 'tiles', name: 'Wall tiles', level: 1, x: 3.955, z: 4.804, w: 1.55, d: 0.008, h: 2.4, color: '#f4f4f2' },
+  { type: 'ceilinglight', level: 1, x: 3.95, z: 5.9, w: 0.32 },
   // Radiators
-  { type: 'radiator', level: 0, x: 4.67, z: 5.83, rot: 90, w: 1.2, h: 0.6, elev: 0.5, color: '#f4f4f2' },
-  { type: 'radiator', level: 0, x: 1.99, z: 2.25, rot: 270, w: 0.6, h: 0.6, color: '#f4f4f2' },
-  { type: 'radiator', level: 1, x: 1.55, z: D - 0.06, rot: 180, w: 1.0, h: 0.6, color: '#f4f4f2' },
-  { type: 'radiator', level: 1, x: 1.6, z: B1 + 0.09, w: 0.6, h: 0.6, color: '#f4f4f2' },
-  { type: 'radiator', level: 1, x: 1.1, z: 0.06, w: 0.7, h: 0.6, color: '#f4f4f2' },
+  { type: 'radiator', level: 0, x: 4.68, z: 5.95, rot: 90, w: 1.1, h: 0.45, d: 0.09, elev: 0.55, color: '#f4f4f2' },
+  { type: 'radiator', level: 0, x: 2.0, z: 2.52, rot: 270, w: 0.7, h: 0.6, d: 0.09, elev: 0.16, color: '#f4f4f2' },
+  { type: 'radiator', level: 1, x: 1.4, z: D - 0.05, rot: 180, w: 0.62, h: 0.45, d: 0.09, elev: 0.2, color: '#f4f4f2' },
+  { type: 'radiator', level: 1, x: BATH + 0.1, z: 3.83, rot: 270, w: 0.42, h: 0.6, d: 0.09, elev: 0.16, color: '#f4f4f2' },
+  { type: 'radiator', level: 1, x: 1.85, z: 0.05, w: 0.5, h: 0.6, d: 0.09, elev: 0.16, color: '#f4f4f2' },
   // Curtains and blinds
-  { type: 'curtains', name: 'Curtains', level: 0, x: 2.35, z: D - 0.08, rot: 180, w: 3.0, d: 0.12, h: 2.35, color: '#d8c9ae' },
-  { type: 'romanblind', name: 'Roman blind', level: 1, x: 1.55, z: D - 0.03, rot: 180, w: 1.4, d: 0.05, h: 0.4, elev: 1.72, color: '#e6dccb' },
-  { type: 'romanblind', name: 'Roman blind', level: 1, x: 1.1, z: 0.03, w: 0.9, d: 0.05, h: 0.4, elev: 1.72, color: '#e6dccb' },
-  { type: 'romanblind', name: 'Roman blind', level: 1, x: 2.6, z: 0.03, w: 0.9, d: 0.05, h: 0.4, elev: 1.72, color: '#e6dccb' },
-  // Ceiling lights
-  { type: 'pendant', level: 0, x: 2.35, z: 5.4, color: '#f6f3ec' },
-  { type: 'pendant', level: 0, x: 2.75, z: 1.6, color: '#f6f3ec' },
-  { type: 'pendant', level: 0, x: 0.95, z: 1.5, color: '#f6f3ec' },
-  { type: 'pendant', level: 1, x: 1.55, z: 5.85, color: '#f6f3ec' },
-  { type: 'pendant', level: 1, x: 1.65, z: 1.3, color: '#f6f3ec' },
-  { type: 'pendant', level: 1, x: 3.1, z: 3.4, color: '#f6f3ec' },
-  { type: 'pendant', level: 1, x: 1.2, z: 3.45, h: 0.25, elev: 2.15, color: '#f6f3ec' },
+  { type: 'curtains', name: 'Curtains', level: 0, x: 2.35, z: D - 0.12, rot: 180, w: 2.75, d: 0.12, h: 2.28, color: '#c9b596' },
+  { type: 'romanblind', name: 'Roman blind', level: 1, x: 1.55, z: D + 0.05, rot: 180, w: 1.34, d: 0.05, h: 0.36, elev: 1.74, color: '#e9dfc9' },
+  { type: 'romanblind', name: 'Roman blind', level: 1, x: 1.1, z: -0.05, w: 0.86, d: 0.05, h: 0.62, elev: 1.48, color: '#e9dfc9' },
+  { type: 'romanblind', name: 'Roman blind', level: 1, x: 2.6, z: -0.05, w: 0.86, d: 0.05, h: 0.72, elev: 1.38, color: '#e9dfc9' },
+  // Ceiling lights: tall linen drums in the main rooms
+  { type: 'pendant', level: 0, x: 2.35, z: 5.75, w: 0.18, color: SHADE },
+  { type: 'pendant', level: 0, x: 1.15, z: 3.85, w: 0.18, color: SHADE },
+  { type: 'pendant', level: 0, x: 2.72, z: 1.3, w: 0.18, color: SHADE },
+  { type: 'pendant', level: 0, x: 1.05, z: 1.55, w: 0.18, color: SHADE },
+  { type: 'pendant', level: 0, x: 4.1, z: 0.75, w: 0.18, h: 0.45, elev: 1.95, color: SHADE },
+  { type: 'pendant', level: 1, x: 1.55, z: 5.85, w: 0.18, color: SHADE },
+  { type: 'pendant', level: 1, x: 1.75, z: 1.35, w: 0.18, color: SHADE },
+  { type: 'pendant', level: 1, x: 3.1, z: 3.5, w: 0.18, color: SHADE },
+  { type: 'smokealarm', level: 0, x: 2.35, z: 4.85 },
+  { type: 'smokealarm', level: 0, x: 1.5, z: 1.9 },
+  { type: 'smokealarm', level: 1, x: 2.8, z: 3.0 },
+  // Sockets and switches
+  sk(0, 0.005, 4.72, 270), sk(0, 4.725, 7.0, 90), sk(0, 0.005, 2.05, 270, 1.12), sk(0, 0.005, 1.0, 270, 1.12), sw(0, 2.3, 3.125, 0), sk(0, 2.2, 3.125, 0), sw(0, 3.444, 0.35, 90), sw(0, 1.956, 2.1, 270, 1.15),
+  sk(1, 0.005, 4.72, 270), sk(1, 0.005, 6.95, 270), sw(1, 2.24, B1 + 0.056, 0), sk(1, 3.074, 6.45, 90), sw(1, 2.42, B2 - 0.056, 180), sk(1, 0.005, 1.3, 270), sw(1, BATH + 0.056, 3.55, 270), sk(1, BATH + 0.056, 4.14, 270),
 ];
 
 // Bannisters: white spindles and handrail. ya / yb are the heights of the stair nosing (or floor) at each end.
@@ -161,7 +174,7 @@ const balustrades: Balustrade[] = [
   // up the open side of the flight, seen from the hall
   { level: 0, a: [SX, Z_RUN], b: [SX, 3.07], ya: noseAt(Z_RUN), yb: noseAt(3.07), newelA: true },
   // round the stair well on the landing
-  { level: 1, a: [SX - 0.03, 2.3], b: [SX - 0.03, Z_TOP], ya: 0, yb: 0, newelA: true, newelB: true },
+  { level: 1, a: [SX - 0.03, B2 + 0.1], b: [SX - 0.03, Z_TOP], ya: 0, yb: 0, newelA: true, newelB: true },
 ];
 
 const G0 = D + T_EXT; // back face of the house, where the garden starts
@@ -181,25 +194,25 @@ export const canford: HouseDef = {
     ...shell(
       0,
       [
-        { kind: 'window', from: 0.55, to: 1.6, sill: 1.0, head: 2.1 }, // kitchen
-        { kind: 'frontdoor', from: 2.4, to: 3.35, head: 2.1 },
+        { kind: 'window', from: 0.68, to: 1.55, sill: 1.06, head: 2.1 }, // kitchen
+        { kind: 'frontdoor', from: 2.33, to: 3.28, head: 2.1 },
         { kind: 'window', from: 3.95, to: 4.45, sill: 1.2, head: 2.1 }, // WC
       ],
       [
-        { kind: 'window', from: 1.2, to: 1.62, sill: 0.02, head: 2.1 }, // side panel
+        { kind: 'window', from: 1.2, to: 1.62, sill: 0.02, head: 2.1, transom: 1.05 }, // side panel
         { kind: 'french', from: 1.62, to: 3.08, head: 2.1 },
-        { kind: 'window', from: 3.08, to: 3.5, sill: 0.02, head: 2.1 }, // side panel
+        { kind: 'window', from: 3.08, to: 3.5, sill: 0.02, head: 2.1, transom: 1.05 }, // side panel
       ],
     ),
     // Kitchen opens off the hall (no door), opposite the WC door
-    { level: 0, a: [1.9, 0], b: [1.9, 3.07], t: T_INT, openings: [{ kind: 'opening', from: 0.65, to: 1.45, head: 2.05 }] },
+    { level: 0, a: [1.9, 0], b: [1.9, 3.07], t: T_INT, openings: [{ kind: 'opening', from: 0.65, to: 1.98, head: 2.4 }] },
     // WC: door hinged at the back so it opens against the side wall, clear of the toilet
-    { level: 0, a: [3.6, 0], b: [3.6, 1.35], t: T_INT, openings: [{ kind: 'door', from: 0.48, to: 1.14, head: 2.0, into: [4.2, 0.7], hinge: 'to', decor: 'shoes' }] },
-    { level: 0, a: [3.6, 1.35], b: [W, 1.35], t: T_INT },
+    { level: 0, a: [WC, 0], b: [WC, 1.35], t: T_INT, openings: [{ kind: 'door', from: 0.48, to: 1.14, head: 2.0, into: [4.2, 0.7], hinge: 'to', decor: 'shoes' }] },
+    { level: 0, a: [WC, 1.35], b: [W, 1.35], t: T_INT },
     // Hall / living room
     { level: 0, a: [0, 3.07], b: [SX, 3.07], t: T_INT, openings: [{ kind: 'door', from: 2.45, to: 3.23, head: 2.0, into: [2.8, 4.0] }] },
     // Under-stairs cupboard, opening into the living room (door on its long side, beside the hall door)
-    { level: 0, a: [3.2, 3.07], b: [3.2, CUP_END], t: T_INT, openings: [{ kind: 'door', from: 3.3, to: 4.0, head: 1.95, into: [3.9, 3.9] }] },
+    { level: 0, a: [3.2, 3.07], b: [3.2, CUP_END], t: T_INT, openings: [{ kind: 'door', from: 3.3, to: 4.0, head: 2.0, into: [2.2, 3.9], hinge: 'to', decor: 'bag' }] },
     { level: 0, a: [3.2, CUP_END], b: [SX, CUP_END], t: T_INT },
     // under the top winders the cupboard wall stops at the underside of the stairs
     { level: 0, a: [SX, CUP_END], b: [W, CUP_END], t: T_INT, h: 1.86 },
@@ -214,61 +227,81 @@ export const canford: HouseDef = {
       [{ kind: 'window', from: 0.85, to: 2.25, sill: 0.9, head: 2.1 }], // bedroom 1
     ),
     // Bedroom 2: door at the front end of the landing; the recess over the WC, and the cupboard over the stairs
-    { level: 1, a: [0, B2], b: [3.4, B2], t: T_INT, openings: [{ kind: 'door', from: 2.62, to: 3.32, head: 2.0, into: [2.0, 2.0] }] },
-    { level: 1, a: [3.4, 1.1], b: [3.4, B2], t: T_INT, openings: [{ kind: 'door', from: 1.3, to: 2.0, head: 2.0, into: [4.0, 1.7] }] },
-    { level: 1, a: [3.4, 1.1], b: [W, 1.1], t: T_INT },
-    { level: 1, a: [3.4, 2.27], b: [W, 2.27], t: T_INT },
+    { level: 1, a: [0, B2], b: [SX, B2], t: T_INT, openings: [{ kind: 'door', from: 2.55, to: 3.25, head: 2.0, into: [2.0, 2.0] }] },
+    { level: 1, a: [3.4, 1.35], b: [3.4, B2], t: T_INT, openings: [{ kind: 'door', from: 1.68, to: 2.36, head: 2.0, into: [2.6, 1.9], hinge: 'to' }] },
+    { level: 1, a: [3.4, 1.35], b: [W, 1.35], t: T_INT },
+    // hangs over the stair well: the football shirt is on this wall, facing you at the top of the stairs
+    { level: 1, a: [SX, B2], b: [W, B2], t: T_INT, base: LIFT },
     // Bathroom off the landing (no window)
-    { level: 1, a: [2.5, B2], b: [2.5, B1], t: T_INT, openings: [{ kind: 'door', from: 2.72, to: 3.44, head: 2.0, into: [1.5, 3.3] }] },
+    { level: 1, a: [BATH, B2], b: [BATH, B1], t: T_INT, openings: [{ kind: 'door', from: 2.72, to: 3.44, head: 2.0, into: [1.5, 3.3] }] },
     // Bedroom 1: door in its front wall, at the back end of the landing (straight across from bedroom 2)
-    { level: 1, a: [0, B1], b: [3.13, B1], t: T_INT, openings: [{ kind: 'door', from: 2.35, to: 3.05, head: 2.0, into: [2.0, 5.5], hinge: 'to', decor: 'coats' }] },
+    { level: 1, a: [0, B1], b: [3.13, B1], t: T_INT, openings: [{ kind: 'door', from: 2.37, to: 3.05, head: 2.0, into: [2.0, 5.5], hinge: 'to', decor: 'coats' }] },
     // En suite: long and narrow beside the top of the stairs, door near bedroom 1's back corner
-    { level: 1, a: [3.13, B1], b: [3.13, D], t: T_INT, openings: [{ kind: 'door', from: 5.6, to: 6.27, head: 2.0, into: [4.0, 6.0] }] },
+    { level: 1, a: [3.13, B1], b: [3.13, D], t: T_INT, openings: [{ kind: 'door', from: 5.6, to: 6.27, head: 2.0, into: [4.0, 6.0], decor: 'robes' }] },
     { level: 1, a: [3.13, Z_STAIR_END + 0.05], b: [W, Z_STAIR_END + 0.05], t: T_INT },
   ],
   rooms: [
     { name: 'Kitchen', level: 0, rects: [[0, 0, 1.85, 3.02]], finish: 'lvt', dims: '3.02 × 1.85 m' },
-    { name: 'Hall', level: 0, rects: [[1.95, 0, 1.6, 3.02], [3.55, 1.4, 0.28, 1.62]], finish: 'lvt', dims: '' },
-    { name: 'WC', level: 0, rects: [[3.65, 0, 1.08, 1.3]], finish: 'lvt' },
+    { name: 'Hall', level: 0, rects: [[1.95, 0, 1.5, 3.02], [3.45, 1.4, 0.38, 1.62]], finish: 'lvt', dims: '' },
+    { name: 'WC', level: 0, rects: [[3.55, 0, 1.18, 1.3]], finish: 'lvt' },
     { name: 'Living / dining', level: 0, rects: [[0, 3.12, 3.15, 3.98], [3.15, CUP_END + 0.05, 1.58, D - CUP_END - 0.05]], finish: 'lvt', dims: '4.73 × 4.28 m' },
     { name: 'Cupboard', level: 0, rects: [[3.25, 3.12, 1.48, CUP_END - 3.17]], finish: 'lvt' },
 
-    { name: 'Bedroom 2', level: 1, rects: [[0, 0, 3.35, B2 - 0.05], [3.35, 0, 1.38, 1.05]], finish: 'carpet', dims: '3.30 × 2.50 m' },
-    { name: 'Cupboard', level: 1, rects: [[3.45, 1.15, 1.28, 1.07]], finish: 'carpet' },
-    { name: 'Bathroom', level: 1, rects: [[0, B2 + 0.05, 2.45, B1 - B2 - 0.1]], finish: 'lvt', dims: '2.45 × 1.68 m' },
-    { name: 'Landing', level: 1, rects: [[2.55, B2 + 0.05, 1.25, B1 - B2 - 0.05], [3.45, 2.32, 0.35, 0.28], [3.18, B1, 0.65, Z_STAIR_END - B1]], finish: 'carpet', dims: '' },
+    { name: 'Bedroom 2', level: 1, rects: [[0, 0, 3.35, B2 - 0.05], [3.35, 0, 1.38, 1.3]], finish: 'carpet', dims: '3.30 × 2.50 m' },
+    { name: 'Cupboard', level: 1, rects: [[3.45, 1.4, 1.28, 1.1]], finish: 'none' },
+    { name: 'Bathroom', level: 1, rects: [[0, B2 + 0.05, BATH - 0.05, B1 - B2 - 0.1]], finish: 'lvt', dims: '2.27 × 1.68 m' },
+    { name: 'Landing', level: 1, rects: [[BATH + 0.05, B2 + 0.05, 3.8 - BATH - 0.05, B1 - B2 - 0.05], [3.18, B1, 0.65, Z_STAIR_END - B1]], finish: 'carpet', dims: '' },
     { name: 'Bedroom 1', level: 1, rects: [[0, B1 + 0.05, 3.08, D - B1 - 0.05]], finish: 'carpet', dims: '3.08 × 3.02 m' },
     { name: 'En suite', level: 1, rects: [[3.18, Z_STAIR_END + 0.1, 1.55, D - Z_STAIR_END - 0.1]], finish: 'lvt' },
   ],
   stairs: [{ fromLevel: 0, treads, solidBeforeZ: 3.07 }],
-  holes: [{ level: 1, rect: [SX, 2.3, SW, Z_STAIR_END - 2.3] }],
+  holes: [{ level: 1, rect: [SX, Z_BOT, SW, Z_STAIR_END - Z_BOT] }],
   balustrades,
-  stairSpots: { bottom: [2.9, 1.9, -90], top: [3.45, 4.35, 90] },
+  blocks: [
+    // pipe boxing in the corner by the French doors, carrying on up through the en suite
+    { level: 0, rect: [W - 0.16, D - 0.26, 0.16, 0.26], y0: 0, y1: 2.4 },
+    { level: 1, rect: [W - 0.16, D - 0.26, 0.16, 0.26], y0: 0, y1: 2.4, tiled: true },
+    { level: 0, rect: [0, 2.82, 0.33, 0.2], y0: 0.91, y1: 2.4 }, // pier between the wall units and the back wall
+    // the cupboard over the stairs has its floor raised about knee height to clear your head on the way up
+    { level: 1, rect: [SX, 1.4, SW, B2 - 0.05 - 1.4], y0: LIFT, y1: 0.45, top: 'carpet' },
+    { level: 1, rect: [3.45, 1.4, SX - 3.45, B2 - 0.05 - 1.4], y0: 0, y1: 0.45, top: 'carpet' },
+  ],
+  stairSpots: { bottom: [2.9, 1.9, -90], top: [3.45, 4.35, 30] },
   roof: { pitchDeg: 35, overhang: 0.3, outer: [-T_EXT, -T_EXT, W + 2 * T_EXT, D + 2 * T_EXT], plateY: PLATE, ridge: 'x' },
   finishes: {
-    brick: '#c4623f',
+    brick: '#b5553c',
     roof: '#45484d',
     windowOut: '#2e3236',
     windowIn: '#f6f6f4',
-    frontDoor: '#17191b',
+    frontDoor: '#141517',
     internalDoor: '#f7f7f5',
-    walls: '#f3f2ef',
-    ceiling: '#fafaf8',
+    walls: '#f1efec',
+    ceiling: '#f4f2ed',
     floors: { lvt: '#7b6450', carpet: '#c9bca8', tile: '#e8e6e2', wood: '#9a7a58', vinyl: '#cfc6b8', none: '#dddddd' },
   },
   fittings,
-  canopy: { x0: 1.6, x1: 4.6, depth: 0.65, y: 2.45 },
+  canopy: { x0: 1.55, x1: 4.35, depth: 0.7, y: 2.4 },
   neighbours: [
     [-5.63, -T_EXT, 5.33, D + 2 * T_EXT],
     [W + T_EXT, -T_EXT, 5.33, D + 2 * T_EXT],
+  ],
+  backdrop: [
+    // over the back fence: the garage gable and the flats either side of it
+    { rect: [0.6, GEND + 2.6, 6.6, 6.5], eaves: 2.5, rise: 2.9, ridge: 'z', rows: [], cols: 0, faces: -1, roof: '#3b3f45' },
+    { rect: [-11.5, GEND + 11, 12, 9], eaves: 7.6, rise: 3.6, ridge: 'x', rows: [1.0, 3.7, 6.3], cols: 5, faces: -1, roof: '#5b6066' },
+    { rect: [6.2, GEND + 12.5, 13, 9], eaves: 7.6, rise: 3.4, ridge: 'x', rows: [1.0, 3.7, 6.3], cols: 5, faces: -1, roof: '#7a5145' },
+    // across the road
+    { rect: [-9.5, -27, 7.6, 8.5], eaves: 5.1, rise: 3.0, ridge: 'x', rows: [1.0, 3.6], cols: 3, faces: 1, roof: '#4a4e55' },
+    { rect: [0.2, -27.6, 6.6, 8.5], eaves: 5.1, rise: 3.2, ridge: 'z', rows: [1.0, 3.6], cols: 2, faces: 1, roof: '#4a4e55' },
+    { rect: [9.2, -27, 9.2, 8.5], eaves: 5.1, rise: 3.0, ridge: 'x', rows: [1.0, 3.6], cols: 4, faces: 1, roof: '#6f4b41' },
   ],
   ground: [
     { name: 'Road', kind: 'road', rect: [-14, -11, 34, 6.7] },
     { name: 'Pavement', kind: 'pavement', rect: [-14, -4.3, 34, 2.0] },
     { name: 'Kerb edging', kind: 'kerb', rect: [-14, -2.36, 34, 0.08] },
-    { name: 'Front path', kind: 'path', rect: [2.28, -2.3, 1.2, 2.0] },
-    { name: 'Front bed', kind: 'bark', rect: [-0.15, -2.3, 2.43, 2.0] },
-    { name: 'Front bed', kind: 'bark', rect: [3.48, -2.3, 1.4, 2.0] },
+    { name: 'Front path', kind: 'path', rect: [2.18, -2.3, 1.26, 2.0] },
+    { name: 'Front bed', kind: 'bark', rect: [-0.15, -2.3, 2.33, 2.0] },
+    { name: 'Front bed', kind: 'bark', rect: [3.44, -2.3, 1.44, 2.0] },
     { name: 'Next door front', kind: 'bark', rect: [-5.48, -2.3, 5.33, 2.0] },
     { name: 'Next door front', kind: 'bark', rect: [4.88, -2.3, 5.33, 2.0] },
     // Rear garden as the builder left it: an L of slabs (a row along the back of the house and a
@@ -287,7 +320,7 @@ export const canford: HouseDef = {
   fences: [
     { a: [-0.15, GEND], b: [11.3, GEND], h: 1.8, kind: 'closeboard' },
     { a: [-0.15, G0], b: [-0.15, GEND], h: 1.8, kind: 'closeboard' },
-    { a: [4.88, G0], b: [4.88, ALLEY], h: 1.8, kind: 'closeboard' },
+    { a: [4.88, G0], b: [4.88, ALLEY], h: 1.8, kind: 'closeboard', rails: 1 },
     { a: [4.88, ALLEY], b: [4.88, GEND], h: 1.8, kind: 'gate' },
     { a: [4.88, ALLEY], b: [10.36, ALLEY], h: 1.8, kind: 'closeboard' },
     { a: [10.36, D + T_EXT], b: [10.36, ALLEY], h: 1.8, kind: 'closeboard' },

@@ -5,5 +5,6 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 // opened anywhere, including as a Claude artifact on phone and desktop.
 export default defineConfig({
   plugins: [viteSingleFile()],
+  base: "./",
   build: { target: 'es2020', chunkSizeWarningLimit: 2000 },
 });

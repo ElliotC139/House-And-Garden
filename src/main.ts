@@ -18,7 +18,7 @@ $('#house-name').textContent = def.name;
 document.title = `${def.name}: house and garden`;
 $('#about').textContent =
   `${def.summary}. Walls, doors, windows, stairs and the garden are the base layers and stay the same; everything you add sits on your own layers. ` +
-  'Room sizes come from the published Canford plans; the layout, finishes and garden come from your video and photos. Positions are estimates to within about 20 cm.';
+  'Room sizes come from the published Canford plans; the layout, finishes and garden come from your video and photos. Positions are estimates to within about 15 cm. Light is calculated from the real windows and lamps. Scanned wood, fabric and room reflections are from Poly Haven (CC0); the brick, fence, gravel, shed and sleepers are your own.';
 
 // ---------------------------------------------------------------- toast & hint
 let toastTimer = 0;
@@ -41,6 +41,7 @@ function setView(m: ViewMode, fromHash = false) {
   $('#floors').hidden = m === 'walk';
   ($('#floors [data-floor="all"]') as HTMLElement).hidden = m === 'plan';
   if (m === 'plan' && viewer.floor === 'all') setFloor(1);
+  $('#time').hidden = m === 'plan';
   $('#walkui').hidden = m !== 'walk';
   $('#mapbox').hidden = m !== 'walk';
   $('#stage').classList.toggle('walking', m === 'walk');
@@ -508,6 +509,18 @@ viewer.onSelect = (id) => {
   if (id && !narrow.matches) showTab('item');
   if (id && narrow.matches && panel.dataset.open === 'true') showTab('item');
 };
+
+// ---------------------------------------------------------------- day and evening
+function setTime(evening: boolean) {
+  for (const b of $$('#time button')) b.setAttribute('aria-pressed', String((b.dataset.time === 'evening') === evening));
+  viewer.setEvening(evening);
+}
+for (const b of $$('#time button')) b.addEventListener('click', () => {
+  store.prefs.evening = b.dataset.time === 'evening';
+  store.savePrefs();
+  setTime(store.prefs.evening);
+});
+viewer.loadLight('day').then(() => setTime(!!store.prefs.evening));
 
 // ---------------------------------------------------------------- picture quality
 function renderQuality() {

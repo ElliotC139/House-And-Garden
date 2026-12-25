@@ -184,3 +184,7 @@ textarea { resize: vertical; }
 
 /* In the walk view the map sits top left, so the hint moves beside it. */
 .walking #hint { left: 152px; right: 64px; transform: none; max-width: none; border-radius: 12px; text-align: left; }
+#time { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 2; background: rgb(24 33 31 / 0.78); color: #fff; }
+#time[hidden] { display: none; }
+#time button { padding: 6px 14px; min-height: 40px; font-size: 14px; }
+@media (max-width: 560px) { #time { left: auto; right: 66px; transform: none; } #time button { padding: 6px 12px; } #hint { top: 64px; } }

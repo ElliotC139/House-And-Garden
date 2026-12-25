@@ -4,11 +4,11 @@ A 3D planner for our Taylor Wimpey **Canford** and its garden. It works on a pho
 
 - **Plan**: an aerial floor plan of the ground floor, first floor and garden, with room names and sizes.
 - **3D**: a dollhouse view you can spin round. Choose one floor at a time, or the whole house with its roof.
-- **Walk**: a first-person view you look round like Street View. Drag to look around and tap the floor to walk there. On a computer you can also use W A S D or the arrow keys. There's a button for the stairs.
+- **Walk**: a first-person view you look round like Street View. Drag to look around and tap the floor to walk there. On a computer you can also use W A S D or the arrow keys. There's a button for the stairs, and a switch for day or evening light.
 
 ## Layers
 
-The **base** is the bare house: walls, floors, doors, windows, stairs, the roof, and the garden as built (lawn, patio, paths, drive, fences). Base layers can be switched on and off, but you don't edit them in the app.
+The **base** is the bare house: walls, floors, doors, windows, stairs, the roof, and the garden as built (lawn, patio, paths, fences). Base layers can be switched on and off, but you don't edit them in the app.
 
 Everything else goes on **your layers**:
 
@@ -38,14 +38,31 @@ These parts are best guesses until they're checked against our photos and plans:
 - which way round the house is (handed)
 - the size of the plot and garden
 
-The furniture catalogue is in [`src/data/catalogue.ts`](src/data/catalogue.ts). Every item is made from simple shapes, so it can be resized to real measurements.
+The furniture catalogue is in [`src/data/catalogue.ts`](src/data/catalogue.ts). The pieces we own are modelled in [`src/data/models.ts`](src/data/models.ts) from the walk-through video; each can be resized to real measurements.
+
+If you change walls, windows, ceiling lights or anything built in, bake the light again (below). Moving furniture doesn't need it.
+
+## How the realism works
+
+- **Light**: [`tools/bake.c`](tools/bake.c) traces daylight and the evening lamps round the house and writes a 3D grid of light to `public/light`. Every surface looks its light up there ([`src/scene/light.ts`](src/scene/light.ts)). Lamps on furniture are real lights with shadows, so they can be moved.
+- **Materials**: [`tools/textures.py`](tools/textures.py) builds `public/tex` from [Poly Haven](https://polyhaven.com) scans (CC0) and close-ups of our own brick, fence, gravel, shed and sleepers.
+- **Reflections**: the app takes an all-round picture of the room you're in, and mirrors, chrome and glass show that.
+- **Our own pictures** (`public/own`) are deliberately not in this repository. Without them the frames show a drawn stand-in.
+
+To bake: build, open `dist`, save `hg.viewer.bakeScene(false)` (day) and `(true)` (evening) as binary files, then:
+
+```sh
+cc -O3 -march=native -ffast-math -fopenmp tools/bake.c -o bake -lm
+./bake day.scene day.raw 200 5 && gzip -9 -c day.raw > public/light/day.bin
+./bake eve.scene eve.raw 200 5 && gzip -9 -c eve.raw > public/light/eve.bin
+```
 
 ## Development
 
 ```sh
 npm install
 npm run dev      # local server (add --host to try it on a phone on the same Wi-Fi)
-npm run build    # type-checks, then writes one self-contained dist/index.html
+npm run build    # type-checks, then writes dist: index.html plus its textures and light
 ```
 
-Built with [three.js](https://threejs.org) and Vite. The build inlines everything into one HTML file.
+Built with [three.js](https://threejs.org) and Vite. Serve `dist` over http; it loads its textures and light from beside the page.
