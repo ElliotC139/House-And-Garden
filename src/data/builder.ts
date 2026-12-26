@@ -128,13 +128,15 @@ export function drapeGeo(topW: number, topD: number, hang: { l: number; r: numbe
 }
 /** Eyelet curtain: deep even pleats at the pole that loosen and wander towards the floor. */
 export function curtainGeo(w: number, h: number, pleats: number, depth: number, seed = 1) {
-  const NX = pleats * 14, NY = 24, pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  const NX = pleats * 14, NY = 34, pos: number[] = [], uv: number[] = [], idx: number[] = [];
   for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) {
     const u = i / NX, v = j / NY; // v 0 = top
-    const ph = u * pleats * Math.PI * 2 + noise(u * 3 + seed, v * 1.2, seed) * 1.1 * v;
-    const amp = depth * (0.85 + 0.35 * noise(u * pleats * 0.5 + seed, v * 1.4, 2) * v);
-    const x = (u - 0.5) * w * (1 + 0.05 * v) + Math.cos(ph) * w / pleats * 0.08 + noise(u * 4, v * 2, seed) * 0.012 * v;
-    pos.push(x, -v * h, Math.sin(ph) * amp);
+    // no two folds are the same width, and they wander as they fall
+    const warp = u + (noise(u * pleats * 0.8 + seed * 5, 0.5, seed) * 0.42 + noise(u * 3 + seed, v * 1.6, seed) * 0.5 * v) / pleats;
+    const ph = warp * pleats * Math.PI * 2, amp = depth * (0.78 + 0.5 * noise(u * pleats * 0.7 + seed, v * 0.9, 2) + 0.12 * v);
+    const hem = Math.max(0, v - 0.955) / 0.045;
+    const x = (u - 0.5) * w * (1 - 0.07 * Math.sin(Math.PI * Math.min(1, v * 1.1)) + 0.05 * v) + Math.cos(ph) * (w / pleats) * 0.1 + noise(u * 5, v * 3, seed) * 0.014 * v;
+    pos.push(x, -v * h + hem * hem * 0.012 * (1 + noise(u * 9, 1, seed)), Math.sin(ph) * amp + noise(u * 7, v * 5, seed + 3) * 0.006 + hem * 0.03 * noise(u * 6 + 2, 3, seed));
     uv.push(u * w * 2.1, -v * h);
   }
   for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const a = j * (NX + 1) + i, c = a + NX + 1; idx.push(a, c, a + 1, a + 1, c, c + 1); }

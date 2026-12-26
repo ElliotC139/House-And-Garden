@@ -38,15 +38,15 @@ const DEFS: Record<Surface, Def> = {
   plastic: { rough: 0.36 },
   ceramic: { rough: 0.08 },
   leather: { map: 'leather', normal: 'leather_n', tile: [0.6, 0.6], bump: 0.8, rough: 0.45 },
-  lvt: { map: 'lvt', normal: 'lvt_n', tile: [2.4, 2.4], bump: 0.4, rough: 0.36, own: [0.192, 0.15, 0.114] },
+  lvt: { map: 'lvt', normal: 'lvt_n', tile: [2.4, 2.4], bump: 0.4, rough: 0.36, own: [0.214, 0.158, 0.107] },
   carpet: { map: 'carpet', normal: 'carpet_n', tile: [0.8, 0.8], bump: 0.5, rough: 1, own: [0.49, 0.435, 0.365] },
   brick: { map: 'brick', normal: 'brick_n', tile: [1.8, 1.8], bump: 1, rough: 0.92, own: [0.4, 0.12, 0.08] },
   roof: { map: 'slate', normal: 'slate_n', tile: [1.8, 1.9], bump: 1, rough: 0.7, own: [0.07, 0.075, 0.09] },
   plaster: { normal: 'plaster_n', tile: [0.7, 0.7], bump: 0.35, rough: 0.88 },
   tiles: { map: 'tiles', normal: 'tiles_n', tile: [1.2, 1.2], bump: 0.35, rough: 0.09, own: [0.85, 0.84, 0.81] },
-  quartz: { map: 'worktop', tile: [0.6, 0.6], rough: 0.3, own: [0.64, 0.6, 0.54] },
+  quartz: { map: 'worktop', tile: [0.6, 0.6], rough: 0.3, own: [0.76, 0.72, 0.66] },
   grass: { map: 'grass', normal: 'grass_n', tile: [1.3, 1.3], bump: 0.8, rough: 1, own: [0.08, 0.13, 0.03] },
-  gravel: { map: 'gravel', normal: 'gravel_n', tile: [0.72, 0.72], bump: 1, rough: 0.85, own: [0.29, 0.21, 0.13] },
+  gravel: { map: 'gravel', normal: 'gravel_n', tile: [0.62, 0.62], bump: 1, rough: 0.85, own: [0.29, 0.21, 0.13] },
   paving: { map: 'slabs', normal: 'slabs_n', tile: [1.26, 1.26], bump: 0.8, rough: 0.85, own: [0.58, 0.54, 0.45] },
   bark: { map: 'bark', normal: 'bark_n', tile: [1.2, 1.2], bump: 1, rough: 1, own: [0.07, 0.038, 0.022] },
   tarmac: { map: 'tarmac', normal: 'tarmac_n', tile: [1.6, 1.6], bump: 0.7, rough: 0.92, own: [0.1, 0.1, 0.105] },
@@ -155,6 +155,7 @@ export function mat(color: string, opts: { opacity?: number; rough?: number; met
     p.normalScale = new THREE.Vector2(def.bump ?? 1, def.bump ?? 1);
   }
   if (opts.double) p.side = THREE.DoubleSide;
+  p.shadowSide = THREE.DoubleSide; // both faces of a wall stop light, so none creeps round its edge
   if (kind === 'velvet') {
     m = new THREE.MeshPhysicalMaterial({ ...p, sheen: 1, sheenRoughness: 0.38, sheenColor: albedo.clone().lerp(new THREE.Color(1, 1, 1).multiplyScalar((albedo.r + albedo.g + albedo.b) / 3), 0.35).multiplyScalar(0.75) });
   } else m = new THREE.MeshStandardMaterial(p);
@@ -182,7 +183,7 @@ export function drawn(key: string, W: number, H: number, paint: (g: CanvasRender
 const shades: THREE.MeshStandardMaterial[] = [];
 let evening = false;
 export function shadeMat(color: string): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.95, emissive: new THREE.Color('#ffddb0'), side: THREE.DoubleSide, normalMap: texture('./tex/linen_n.webp', [0.45, 0.45], false) });
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.95, emissive: new THREE.Color('#ffd6a6'), side: THREE.DoubleSide, normalMap: texture('./tex/linen_n.webp', [0.45, 0.45], false) });
   m.userData.albedo = new THREE.Color(color);
   m.emissiveIntensity = evening ? SHADE_GLOW : 0;
   patchMaterial(m);
@@ -202,9 +203,25 @@ export function glassMat(): THREE.MeshStandardMaterial {
 }
 export function setEveningMaterials(on: boolean) {
   evening = on;
-  for (const m of shades) m.emissiveIntensity = on ? SHADE_GLOW : 0;
-  for (const m of glasses) { m.color.set(on ? '#05070b' : '#dfeaea'); m.opacity = on ? 0.82 : 0.1; }
+  for (const m of shades) m.emissiveIntensity = on ? SHADE_GLOW * (m.userData.drum ?? 0.7) : 0;
+  for (const m of glasses) { m.color.set(on ? '#2c343c' : '#dfeaea'); m.metalness = on ? 0.45 : 0; m.opacity = on ? 0.72 : 0.1; }
   for (const m of glows) m.emissiveIntensity = (m.userData.glow as number) * (on ? 1 : 0.25);
+}
+/** The cloth of a drum shade: white-hot beside the bulb, cream at the rims. inner = seen from below, looking up inside. */
+export function drumMat(color: string, inner: boolean): THREE.MeshStandardMaterial {
+  const key = `drum${color}${inner}`, hit = mats.get(key);
+  if (hit) return hit;
+  const c = document.createElement('canvas'); c.width = 64; c.height = 128;
+  const g = c.getContext('2d')!, f = g.createLinearGradient(0, 0, 0, 128);
+  for (const [t, k] of inner ? [[0, '#9a7448'], [0.35, '#e2b886'], [0.62, '#ffe4bd'], [1, '#d2a570']] as const : [[0, '#a9814f'], [0.25, '#d9ad78'], [0.55, '#fff0d8'], [0.75, '#fff2de'], [1, '#e6bf8d']] as const) f.addColorStop(t, k);
+  g.fillStyle = f; g.fillRect(0, 0, 64, 128);
+  for (let i = 0; i < 128; i += 2) { g.fillStyle = `rgba(120,80,40,${0.02 + ((i * 37) % 11) * 0.006})`; g.fillRect(0, i, 64, 1); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.95, emissive: new THREE.Color(1, 0.93, 0.84), emissiveMap: t, side: inner ? THREE.BackSide : THREE.FrontSide });
+  m.userData.albedo = new THREE.Color(color); m.userData.drum = inner ? 0.62 : 1.15;
+  m.emissiveIntensity = evening ? m.userData.drum * SHADE_GLOW : 0;
+  patchMaterial(m); shades.push(m); mats.set(key, m);
+  return m;
 }
 const glows: THREE.MeshStandardMaterial[] = [];
 /** Something that gives off light itself: fairy lights, a TV standby light, oven clock. */

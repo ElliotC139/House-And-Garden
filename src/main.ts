@@ -18,7 +18,7 @@ $('#house-name').textContent = def.name;
 document.title = `${def.name}: house and garden`;
 $('#about').textContent =
   `${def.summary}. Walls, doors, windows, stairs and the garden are the base layers and stay the same; everything you add sits on your own layers. ` +
-  'Room sizes come from the published Canford plans; the layout, finishes and garden come from your video and photos. Positions are estimates to within about 15 cm. Light is calculated from the real windows and lamps. Scanned wood, fabric and room reflections are from Poly Haven (CC0); the brick, fence, gravel, shed and sleepers are your own.';
+  'Room sizes come from the published Canford plans; the layout, finishes and garden come from your video and photos. Positions are estimates to within about 10 cm. Light is calculated from the real windows and lamps. Scanned wood, fabric and room reflections are from Poly Haven (CC0); the brick, fence, gravel, shed and sleepers are your own.';
 
 // ---------------------------------------------------------------- toast & hint
 let toastTimer = 0;

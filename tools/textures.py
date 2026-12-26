@@ -24,7 +24,7 @@ def lvt():
     r = np.random.default_rng(3); N = 2048; M = 2.4; px = N / M  # 2.4 m square, grain along v
     src = load(f'{PH}/floor.oak.c.png'); sg = (src / src.reshape(-1, 3).mean(0)).mean(-1); src2 = load(f'{PH}/wall.walnut.c.png').transpose(1, 0, 2); s2 = (src2 / src2.reshape(-1, 3).mean(0)).mean(-1)
     out = np.zeros((N, N, 3), np.float32); H = np.zeros((N, N), np.float32); R = np.zeros((N, N), np.float32)
-    cols = 13; w = N / cols; tones = np.array([[127, 113, 99], [118, 105, 93], [135, 121, 106], [112, 100, 89], [130, 115, 99], [122, 109, 97]], np.float32)
+    cols = 13; w = N / cols; tones = np.array([[131, 114, 95], [125, 108, 90], [138, 121, 101], [121, 105, 88], [134, 116, 95], [128, 111, 93]], np.float32)
     long = noise(N, .8, 60, r); knots = []
     for c in range(cols):
         x0, x1 = int(c * w), int((c + 1) * w); off = int(r.integers(N)) ; L = N // 2
@@ -59,13 +59,13 @@ def carpet():
 
 def worktop():
     r = np.random.default_rng(15); N = 1024; f = noise(N, 1.1, 1.1, r); c = noise(N, 2.4, 2.4, r); k = np.clip(noise(N, 1.5, 1.5, r) - 1.9, 0, 1.5); q = np.clip(noise(N, 1.8, 1.8, r) - 2.0, 0, 1.5)
-    save('worktop', np.array([211, 205, 196]) * (1 + f * .014 + c * .012 + fbm(N, 70, r, 3) * .008 - k * .13 + q * .07)[..., None], 90)
+    save('worktop', np.array([228, 222, 213]) * (1 + f * .014 + c * .012 + fbm(N, 70, r, 3) * .008 - k * .06 + q * .04)[..., None], 90)
 
 def brick():
     r = np.random.default_rng(8); N = 2048; M = 1.8; px = N / M  # 8 bricks x 24 courses
     ph = load(f'{OWN}/p5.jpg'); s = ph.shape[1] / 1125; smp = ph[int(150 * s):int(330 * s), int(10 * s):int(380 * s)].reshape(-1, 3)
     red = smp[(smp[:, 0] - smp[:, 1]) > 55]; mort = smp[((smp[:, 0] - smp[:, 1]) < 34) & (smp.mean(1) > 115)]
-    mc = np.median(mort, 0) if len(mort) > 50 else np.array([168, 140, 112.])
+    mc = (np.median(mort, 0) if len(mort) > 50 else np.array([168, 140, 112.])) * .6 + np.array([190, 172, 150.]) * .4
     out = np.zeros((N, N, 3), np.float32); g1 = noise(N, 1.2, 1.2, r); out[:] = mc * (1 + g1 * .07)[..., None]; H = -4 + g1 * .5
     fold = noise(N, 26, 3.2, r); grit = noise(N, 1, 1, r); blot = fbm(N, 22, r, 3)
     bw, bh, j = .225 * px, .075 * px, .0095 * px
@@ -74,12 +74,12 @@ def brick():
         for b in range(8):
             x0 = b * bw + (bw / 2 if c % 2 else 0); y0 = c * bh
             col = np.median(red[r.integers(0, len(red), 40)], 0) * (.9 + r.random() * .16)
-            if r.random() < .07: col = col * [.86, .83, .86]
+            if r.random() < .035: col = col * [.86, .83, .86]
             ys = np.arange(int(y0) - 2, int(y0 + bh) + 2) % N; xs = np.arange(int(x0) - 2, int(x0 + bw) + 2) % N
             lx = (np.arange(len(xs)) - 2 + int(x0) - x0)[None]; ly = (np.arange(len(ys)) - 2 + int(y0) - y0)[:, None]
             ix = np.ix_(ys, xs); d = np.minimum(np.minimum(lx - j / 2, bw - j / 2 - lx), np.minimum(ly - j / 2, bh - j / 2 - ly)) + wob[ix]
             a = np.clip(d / 1.6 + .5, 0, 1)
-            sh = 1 + fold[ix] * .045 + grit[ix] * .045 + blot[ix] * .05; crease = np.clip(-fold[ix] - 1.2, 0, 2); sh -= crease * .1
+            sh = 1 + fold[ix] * .016 + grit[ix] * .05 + blot[ix] * .045; crease = np.clip(-fold[ix] - 1.2, 0, 2); sh -= crease * .04
             out[ix] = out[ix] * (1 - a[..., None]) + col * sh[..., None] * a[..., None]
             H[ix] = H[ix] * (1 - a) + (np.clip(d, 0, 6) * .45 + fold[ix] * .8 + grit[ix] * .35 - crease * 1.0) * a
     g = out.mean(-1, keepdims=True); out = (g + (out - g) * .74) * np.array([1.0, 1.02, 1.02]); save('brick', out, 82); save('brick_n', normal(H, .55), 80)
@@ -125,7 +125,7 @@ def gravel():
     im = cv2.resize(im, None, fx=.95, fy=.95, interpolation=cv2.INTER_AREA)
     t = quilt(im, 1024, 176, 56, r, 900); t = cv2.resize(t, (1024, 1024))
     lo = gf(t.mean(-1), 40, mode='wrap'); t *= (lo.mean() / lo)[..., None]
-    l = t.mean(-1); t = l[..., None] + (t - l[..., None]) * .62; save('gravel', t * 1.0, 84); save('gravel_n', normal(gf(l, 1.6, mode='wrap') / 22 + gf(l, 4, mode='wrap') / 16, 1.0), 80)
+    l = t.mean(-1); t = l[..., None] + (t - l[..., None]) * .86; save('gravel', t * 1.0, 84); save('gravel_n', normal(gf(l, 1.6, mode='wrap') / 22 + gf(l, 4, mode='wrap') / 16, 1.0), 80)
 
 def hsafe(a, m):  # make tileable in x by cross-fading m px
     w = a.shape[1] - m; t = np.linspace(0, 1, m)[None, :, None]; b = a[:, :w].copy(); b[:, :m] = a[:, :m] * t + a[:, w:] * (1 - t); return b
@@ -146,7 +146,7 @@ def sleeper():
     save('sleeper', a); save('sleeper_n', normal(gf(a.mean(-1), 1.2) / 10, 1))
 def slabs():
     r = np.random.default_rng(12); N = 1024; out = np.zeros((N, N, 3), np.float32); H = np.zeros((N, N), np.float32)
-    f = fbm(N, 50, r, 5); g = noise(N, .9, .9, r); st = fbm(N, 14, r, 3); base = np.array([206, 199, 183], np.float32); w = N // 2
+    f = fbm(N, 50, r, 5); g = noise(N, .9, .9, r); st = fbm(N, 14, r, 3); base = np.array([210, 200, 180], np.float32); w = N // 2
     pits = np.clip(noise(N, 1.6, 1.6, r) - 2.3, 0, 2)
     for i in range(2):
         for j in range(2):
@@ -158,14 +158,14 @@ def slabs():
 def tiles():
     r = np.random.default_rng(6); N = 1024; yy, xx = np.mgrid[0:N, 0:N]; h, w = N // 4, N // 2  # 0.6 x 0.3 m tiles over 1.2 m
     ex = np.minimum(xx % w, w - 1 - xx % w); ey = np.minimum(yy % h, h - 1 - yy % h); e = np.minimum(ex, ey); a = np.clip((e - .8) / 1.4, 0, 1)
-    wav = fbm(N, 40, r, 2); c = np.array([240, 239, 235]) * a[..., None] + np.array([203, 200, 194]) * (1 - a[..., None])
+    wav = fbm(N, 40, r, 2); c = np.array([242, 242, 240]) * a[..., None] + np.array([221, 220, 216]) * (1 - a[..., None])
     save('tiles', c, 92); save('tiles_n', normal(a * 1.6 + wav * .55, 1), 92)
 def crumple():
     r = np.random.default_rng(41); N = 1024; yy, xx = np.mgrid[0:N, 0:N].astype(np.float32); H = np.zeros((N, N), np.float32)
-    for s, k in ((70, 1.0), (34, .62), (17, .34)):  # washed cotton: soft swells broken by sharp little creases
-        wx, wy = noise(N, s * 1.6, s * 1.6, r) * s * .7, noise(N, s * 1.6, s * 1.6, r) * s * .7
-        n = noise(N, s, s * .55, r); n = map_coordinates(n, [(yy + wy) % N, (xx + wx) % N], order=1, mode='wrap')
-        H += k * s * .32 * (np.exp(-np.abs(n) * 3.2) + .35 * n)
+    for s, k in ((44, 1.0), (24, .7), (13, .42)):  # washed cotton: fine creases, mostly running down the bed
+        wx, wy = noise(N, s, s * 2.4, r) * s * .55, noise(N, s * 2, s * 2, r) * s * .5
+        n = map_coordinates(noise(N, s * .42, s * 2.6, r), [(yy + wy) % N, (xx + wx) % N], order=1, mode='wrap'); m = np.clip(noise(N, 90, 90, r) * .5 + .6, 0, 1.2)
+        H += k * s * .2 * m * (np.exp(-np.abs(n) * 2.4) + .5 * n)
     save('crumple_n', normal(gf(H, 1.4, mode='wrap') + noise(N, .9, .9, r) * .12, .62), 88)
 def plaster():
     r = np.random.default_rng(9); h = noise(1024, 3, 3, r) + .6 * noise(1024, 1.4, 1.4, r) + .8 * fbm(1024, 30, r, 2); save('plaster_n', normal(h, .1), 92)

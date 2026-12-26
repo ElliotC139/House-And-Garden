@@ -16,10 +16,10 @@ const needles = () => drawn('needles', 512, 512, (g, W, H) => {
   const r = rnd(7);
   for (let row = 0; row < 4; row++) {
     const y0 = (row + 0.5) * (H / 4), len = W - 22;
-    for (let layer = 0; layer < 3; layer++) for (let i = 0; i < 150; i++) {
-      const u = i / 150, x = 4 + u * len, side = i % 2 ? 1 : -1, reach = 54 * Math.min(1, (1 - u) * 5 + 0.35) * (0.78 + 0.28 * r()) * (layer === 2 ? 0.6 : 1);
+    for (let layer = 0; layer < 3; layer++) for (let i = 0; i < 210; i++) {
+      const u = i / 210, x = 4 + u * len, side = i % 2 ? 1 : -1, reach = 46 * Math.min(1, (1 - u) * 5 + 0.35) * (0.78 + 0.28 * r()) * (layer === 2 ? 0.6 : 1);
       const lean = 0.5 + 0.35 * r() + u * 0.35, k = 0.55 + layer * 0.24 + r() * 0.2 + u * 0.12;
-      g.strokeStyle = `rgb(${56 * k + 10},${92 * k + 12},${56 * k + 10})`;
+      g.strokeStyle = `rgb(${46 * k + 8},${72 * k + 10},${42 * k + 8})`;
       g.lineWidth = 2.6 - layer * 0.3; g.lineCap = 'round';
       g.beginPath(); g.moveTo(x, y0); g.quadraticCurveTo(x + reach * lean * 0.35, y0 + side * reach * 0.62, x + reach * lean, y0 + side * reach * 0.95); g.stroke();
     }
@@ -79,16 +79,17 @@ export function tree(g: Builder, w: number, d: number, h: number) {
     if (k < whorls - 1) for (let i = 0; i < 3; i++) { const a = i * 2.09 + k * 1.7 + r(); spray(v3(Math.cos(a) * 0.02, y + ((h - 0.86) / whorls) * (0.4 + 0.3 * r()), Math.sin(a) * 0.02), v3(Math.cos(a), 0.25 + 0.3 * t, Math.sin(a) * squash), len * 0.42, 1); }
   }
   spray(v3(0, h - 0.6, 0), v3(0.02, 1, 0.01), 0.2, 1);
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  geo.setIndex(idx); geo.normalizeNormals(); g.geo(geo, needles());
+  const geoDone = () => { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.normalizeNormals(); g.geo(geo, needles()); };
+  // a dark heart, so you can't see straight through the middle
+  for (let k = 0; k < 90; k++) { const t = r(), y = 0.24 + t * (h - 1.05), rr = R * 0.42 * (1 - t) ** 0.9 * r(), a = r() * 6.283; const p = v3(Math.cos(a) * rr, y, Math.sin(a) * rr * squash); card(p, p.clone().add(v3(Math.cos(a) * 0.17, 0.02 + 0.08 * r(), Math.sin(a) * 0.17)), 0.055); }
+  geoDone();
   // warm fairy lights resting in the branches, thickest lower down
-  const lit = glowMat('#ffd9a0', 8), wire = plastic('#1f3324'), used = perch.filter((p) => r() < 0.55 - (p.y / h) * 0.3).slice(0, 190);
+  const lit = glowMat('#fff1dc', 9), wire = plastic('#1f3324'), used = perch.filter((p) => p.y < h * 0.7 && r() < 0.62 - (p.y / h) * 0.4).slice(0, 210);
   for (const p of used) g.geo(new THREE.SphereGeometry(0.0046, 6, 4), lit, p.x, p.y, p.z).castShadow = false;
   used.sort((a, b) => Math.floor(a.y / 0.16) - Math.floor(b.y / 0.16) || Math.atan2(a.z, a.x) - Math.atan2(b.z, b.x));
   g.tube(used.filter((_, i) => i % 2 === 0).map((p) => [p.x * 0.97, p.y - 0.006, p.z * 0.97]), 0.0011, wire, 380, false, 3).castShadow = false;
   // burgundy velvet bows, wooden and glass decorations
-  const red = mat('#5e1020', { kind: 'velvet' }), gold = mat('#c79a45', { kind: 'chrome', rough: 0.25 }), wood = mat('#c99d6b', { kind: 'wood' }), glass = mat('#8c1f2e', { kind: 'gloss', rough: 0.12 });
+  const red = mat('#5e1020', { kind: 'velvet' }), gold = mat('#a5895a', { kind: 'chrome', rough: 0.3 }), wood = mat('#b8946a', { kind: 'wood' }), glass = mat('#6d1a26', { kind: 'gloss', rough: 0.12 });
   const far = tips.filter((p) => Math.hypot(p.x, p.z) > R * 0.35 * (1.1 - p.y / h));
   far.filter((_, i) => i % Math.max(1, Math.floor(far.length / 34)) === 0).forEach((p, i) => {
     const s = g.sub(p.x * 0.96, p.y - 0.012, p.z * 0.96, i * 1.3);
@@ -252,12 +253,73 @@ export function vegetables(g: Builder, w: number, d: number, y: number) {
   for (let q = 0; q < rows; q++) {
     const kind = [0, 1, 3, 2][q % 4], gap = [0.24, 0.085, 0.26, 0.16][[0, 1, 2, 3].indexOf(kind)] ?? 0.2, n = Math.floor((L - 0.16) / gap);
     for (let i = 0; i < n; i++) {
-      const a = -L / 2 + 0.12 + (i + 0.5) * ((L - 0.24) / n) + (r() - 0.5) * 0.03, b = -S / 2 + (q + 0.5) * (S / rows) + (r() - 0.5) * 0.03, x = long ? a : b, z = long ? b : a, big = 0.75 + r() * 0.45, t0 = r() * 6;
-      if (kind === 0) for (let l = 0; l < 13; l++) card(x, z, t0 + l * 2.4, 0.35 + (l / 13) * 0.95, 0.13 * big, 0.16 * big, 0);
+      const a = -L / 2 + 0.12 + (i + 0.5) * ((L - 0.24) / n) + (r() - 0.5) * 0.06, b = -S / 2 + (q + 0.5) * (S / rows) + (r() - 0.5) * 0.06, x = long ? a : b, z = long ? b : a, big = 0.62 + r() * 0.6, t0 = r() * 6; if (r() < 0.07) continue;
+      if (kind === 0) for (let l = 0; l < 13; l++) card(x, z, t0 + l * 2.4, 0.02 + (l / 13) * 1.25 + r() * 0.15, 0.13 * big, 0.16 * big, 0);
       else if (kind === 1) for (let l = 0; l < 3; l++) card(x, z, t0 + l * 2.1, 0.25 + r() * 0.3, 0.12 * big, 0.2 * big, 1);
       else if (kind === 2) for (let l = 0; l < 7; l++) card(x + (r() - 0.5) * 0.05, z + (r() - 0.5) * 0.05, t0 + l * 2.4, 0.3 + r() * 0.5, 0.1 * big, 0.17 * big, 2);
       else for (let l = 0; l < 7; l++) card(x, z, t0 + l * 2.4, 0.2 + r() * 0.6, 0.13 * big, 0.27 * big, 3);
     }
   }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.normalizeNormals(); g.geo(geo, foliage());
+}
+
+// ---------------------------------------------------------------- cloth on hooks
+/** A dressing gown (or, light = true, a coat) hanging by its collar: thick, folded, sleeves down the sides. */
+export function robe(g: Builder, color: string, len: number, seed: number, light = false) {
+  const m = mat(color, { kind: light ? 'fabric' : 'terry', double: true }), NA = 72, NY = 34, pos: number[] = [], idx: number[] = [], y0 = 1.76, W = light ? 0.17 : 0.2, D = light ? 0.075 : 0.105;
+  for (let j = 0; j <= NY; j++) for (let i = 0; i <= NA; i++) {
+    const v = j / NY, a = (i / NA) * Math.PI * 2, sh = Math.min(1, v / 0.13), wide = 0.16 + 0.84 * Math.sin((sh * Math.PI) / 2) ** 0.8, flare = 1 + 0.16 * v;
+    const fold = Math.min(1, v * 3) * (0.17 * Math.sin(a * 6 + seed * 1.7 + 1.6 * noise(a * 1.3, v * 1.5, seed)) + 0.12 * noise(a * 3.2 + seed, v * 2.2, seed + 4));
+    const belt = light ? 0 : Math.exp(-(((v - 0.42) / 0.05) ** 2)) * 0.13;
+    const x = Math.cos(a) * W * wide * flare * (1 + fold * 0.55 - belt), z = Math.sin(a) * D * (0.5 + 0.5 * wide) * (1 + fold * 1.5 - belt * 1.4) * (1 + 0.15 * v);
+    pos.push(x, y0 - v * len - 0.02 * noise(a * 2, 1, seed) * v, 0.02 + D * 0.72 + Math.max(-D * 0.72, z));
+  }
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NA; i++) { const a = j * (NA + 1) + i, c = a + NA + 1; idx.push(a, a + 1, c, a + 1, c + 1, c); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals(); g.geo(boxUV(geo), m);
+  // sleeves: soft tapering tubes with a turned cuff
+  for (const s of [-1, 1]) {
+    const L = len * (light ? 0.62 : 0.56), c = new THREE.CatmullRomCurve3([v3(s * W * 0.5, y0 - 0.06, 0.07), v3(s * W * 0.98, y0 - 0.17, 0.085), v3(s * W * 1.12, y0 - L * 0.6, 0.105), v3(s * W * 1.06, y0 - L, 0.12)]);
+    const t = new THREE.TubeGeometry(c, 30, light ? 0.044 : 0.058, 16), p = t.getAttribute('position'), q = v3(0, 0, 0);
+    for (let i = 0; i < p.count; i++) { const k = Math.floor(i / 17) / 30, o = c.getPointAt(k); q.fromBufferAttribute(p, i).sub(o).multiplyScalar(0.86 + 0.3 * k + 0.16 * noise(k * 7, (i % 17) * 0.5, seed + s) + (!light && k > 0.84 ? 0.22 : 0)); p.setXYZ(i, o.x + q.x, o.y + q.y, o.z + q.z); }
+    t.computeVertexNormals(); g.geo(boxUV(t), m);
+  }
+  if (!light) { // shawl collar and a loose belt
+    for (const s of [-1, 1]) g.tube([[s * 0.03, y0 - 0.005, 0.07], [s * 0.075, y0 - 0.1, 0.165], [s * 0.05, y0 - 0.28, 0.2], [s * 0.012, y0 - len * 0.42, 0.185]], 0.026, m, 26, false, 10);
+    for (const s of [-1, 1]) g.tube([[s * 0.01, y0 - len * 0.42, 0.195], [s * 0.035, y0 - len * 0.5, 0.215], [s * 0.028, y0 - len * 0.68, 0.21]], 0.011, m, 14, false, 7);
+  }
+  g.tube([[0, y0 - 0.01, 0.05], [0, y0 + 0.03, 0.03], [0, y0 + 0.02, 0.012]], 0.005, mat('#d5d8da', { kind: 'chrome' }), 10);
+}
+
+// ---------------------------------------------------------------- books and bottles
+const SPINES = ['#d9cebe', '#ece5d9', '#26231f', '#e3d8c4', '#c9b9a4', '#1f2227', '#d9a9a0', '#efe9df', '#cdbfa9', '#2c2a28', '#7d2f33', '#e6dccb', '#4f8a86', '#d8cdbb', '#3a3f4a', '#efe6d6'];
+/** One book lying flat: boards, rounded spine and a block of pages set in from the edge. */
+function flatBook(g: Builder, x: number, y: number, z: number, L: number, D: number, t: number, c: string, turn: number) {
+  const b = g.sub(x, y, z, turn), m = mat(c, { rough: 0.62 });
+  b.box(0, 0, 0, L, 0.0022, D, m); b.box(0, t - 0.0022, 0, L, 0.0022, D, m); b.box(0, 0, D / 2 - 0.0015, L, t, 0.003, m, 0.001);
+  b.box(0, 0.0022, -0.002, L - 0.007, t - 0.0044, D - 0.007, mat('#e4dac5', { kind: 'fabric' }));
+  b.box(L * 0.05, t * 0.3, D / 2 + 0.0002, L * 0.5, t * 0.36, 0.0006, mat(c === '#26231f' || c === '#1f2227' ? '#d9cebe' : '#3a3632', { rough: 0.7 }));
+}
+/** The reading pile that has crept along the bedroom wall. */
+export function bookPile(g: Builder, w: number, d: number, h: number) {
+  const r = rnd(77), cols = Math.max(1, Math.round(w / 0.24)); let k = 0;
+  for (let c = 0; c < cols; c++) {
+    let y = 0; const x = -w / 2 + (w / cols) * (c + 0.5), top = h * [1, 0.66, 0.34][c % 3];
+    while (y < top) { const t = 0.013 + r() * 0.021; flatBook(g, x + (r() - 0.5) * 0.025, y, (r() - 0.5) * 0.022, 0.185 + r() * 0.05, Math.min(d * 0.95, 0.115 + r() * 0.04), t, SPINES[Math.floor(r() * SPINES.length)], (r() - 0.5) * 0.26); y += t; k++; }
+  }
+}
+/** Pumps, tubes, jars and brushes along the bathroom ledge, either side of the mirror. */
+export function toiletries(g: Builder, w: number, y: number, z: number) {
+  const r = rnd(55), body = ['#efeeea', '#e6e3dc', '#1c1d1f', '#d8dedd', '#f3f1ec', '#caa79c', '#e9e6df', '#22262a', '#a9c2bd'];
+  g.box(-w * 0.31, y, z, 0.24, 0.055, 0.085, plastic('#9aa3a6'), 0.006);
+  const put = (x: number, zz: number, base: number) => {
+    const c = body[Math.floor(r() * body.length)], m = plastic(c, 0.28), cap = plastic(['#1b1b1d', '#efeeea', '#c4c7c9'][Math.floor(r() * 3)], 0.3), k = Math.floor(r() * 5), s = 0.013 + r() * 0.007, H = 0.07 + r() * 0.07;
+    if (k === 0) { g.lathe(x, base, zz, [[0, 0], [s, 0], [s * 1.05, 0.006], [s * 1.05, H * 0.75], [s * 0.45, H * 0.86], [s * 0.4, H * 0.92]], m, 22); g.cyl(x, base + H * 0.9, zz, s * 0.5, s * 0.55, 0.012, cap, 14); g.rod([x, base + H, zz], [x, base + H + 0.016, zz], 0.0022, cap); g.box(x, base + H + 0.015, zz + 0.008, 0.007, 0.005, 0.026, cap, 0.002); }
+    else if (k === 1) { const t = g.lathe(x, base, zz, [[0, 0], [s * 0.85, 0], [s * 0.85, 0.018], [s * 0.95, 0.02], [s * 1.1, H * 0.6], [s * 1.25, H]], m, 22); t.scale.z = 0.62; g.cyl(x, base, zz, s * 0.88, s * 0.88, 0.02, cap, 18); }
+    else if (k === 2) { g.cyl(x, base, zz, s * 1.5, s * 1.5, 0.03, m, 26); g.cyl(x, base + 0.03, zz, s * 1.55, s * 1.55, 0.014, cap, 26); }
+    else if (k === 3) { g.cyl(x, base, zz, s, s, H * 1.05, m, 22); g.sphere(x, base + H * 1.05 - s * 0.35, zz, s, s * 0.35, s, m); g.cyl(x, base + H * 1.05, zz, s * 0.62, s * 0.66, 0.03, cap, 18); }
+    else { g.cyl(x, base, zz, s * 0.95, s * 0.95, H * 0.6, m, 20); for (let q = 0; q < 3; q++) g.rod([x + (r() - 0.5) * 0.012, base + 0.01, zz], [x + (r() - 0.5) * 0.045, base + H * 1.15 + r() * 0.03, zz + (r() - 0.5) * 0.03], 0.0028, plastic(['#1b1b1d', '#efeeea', '#7fa5a0'][q], 0.3)); }
+    if (k !== 2 && k !== 4) g.box(x, base + H * 0.22, zz + s * (k === 1 ? 0.66 : 1.03), s * 1.1, H * 0.3, 0.0008, mat(c === '#1c1d1f' || c === '#22262a' ? '#d9d6cf' : '#6d7274', { rough: 0.6 }));
+  };
+  for (let i = 0; i < 6; i++) put(-w * 0.31 - 0.095 + i * 0.038, z + (i % 2 ? 0.02 : -0.018), y + 0.012);
+  for (let i = 0; i < 7; i++) put(w * 0.2 + i * 0.034, z + (i % 2 ? 0.028 : -0.01) + (r() - 0.5) * 0.01, y);
 }

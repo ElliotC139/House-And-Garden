@@ -12,6 +12,7 @@ export const LAMPS = 7;
 export const GRID_MIN = new THREE.Vector3(-0.3, -0.1, -0.3);
 export const GRID_STEP = 0.125;
 
+const ROOMS = 16;
 const blank = (n: number) => { const t = new THREE.Data3DTexture(new Uint8Array(4 * n), 1, 1, 1); t.needsUpdate = true; return t; };
 const U = {
   giA: { value: blank(1) as THREE.Data3DTexture },
@@ -27,17 +28,33 @@ const U = {
   /** For each live lamp: the part of the house it reaches (x0, z0, x1, z1) and (y0, y1, 1 for a drum shade). */
   giLampA: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) },
   giLampB: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) },
+  /** Every room's floor rectangle (x0, z0, x1, z1), ground floor first; giUp is where the first floor's start. */
+  giRooms: { value: Array.from({ length: ROOMS }, () => new THREE.Vector4()) },
+  giStorey: { value: new THREE.Vector4(0, 2.4, 2.65, 5.05) },
+  giUp: { value: 0 },
   giLo: { value: new THREE.Vector3(-0.2, -0.05, -0.285) },
   giHi: { value: new THREE.Vector3(4.18, 5.12, 8.135) },
 };
 export const light = U;
 
 THREE.ShaderChunk.lights_physical_pars_fragment = /* glsl */ `
-uniform highp sampler3D giA; uniform mediump sampler3D giB; uniform vec3 giSize, giLo, giHi; uniform float giOn, giOut, giRef; uniform vec2 giGain;
+uniform highp sampler3D giA; uniform mediump sampler3D giB; uniform vec3 giSize, giLo, giHi; uniform float giOn, giOut, giRef; uniform vec4 giRooms[${ROOMS}]; uniform vec4 giStorey; uniform int giUp; uniform vec2 giGain;
 const vec3 GI_MIN = vec3(${GRID_MIN.toArray().map((v) => v.toFixed(3)).join(',')});
 bool giInside(vec3 p) { return giOn > .5 && all(greaterThan(p, giLo)) && all(lessThan(p, giHi)); }
 /** Light arriving at p on a surface facing n; amb gets the average from all round. */
 vec3 giLight(vec3 p, vec3 n, out vec3 amb) {
+  // Keep the sample inside its own room: in a corner, the grid would otherwise blend in the light next door.
+  vec3 q = p - n * .05;
+  bool up = q.y > giStorey.z - .05;
+  int from = up ? giUp : 0, to = up ? ${ROOMS} : giUp;
+  for (int i = from; i < to; i ++) {
+    vec4 r = giRooms[i];
+    if (q.x > r.x - .012 && q.z > r.y - .012 && q.x < r.z + .012 && q.z < r.w + .012) {
+      p.xz = clamp(p.xz, r.xy + .1, max(r.zw - .1, r.xy + .1));
+      p.y = clamp(p.y, (up ? giStorey.z : giStorey.x) + .08, (up ? giStorey.w : giStorey.y) - .1);
+      break;
+    }
+  }
   vec3 uv = ((p - GI_MIN) / ${GRID_STEP.toFixed(3)} + .5) / giSize;
   amb = texture(giA, uv).rgb;
   float l = max(dot(amb, vec3(.2126,.7152,.0722)), 1e-4);
@@ -78,7 +95,7 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
 {
   const C = THREE.ShaderChunk, from = C.lights_fragment_begin, info = 'getPointLightInfo( pointLight, geometryPosition, directLight );';
   const k = from.indexOf(info), re = 'RE_Direct( directLight', j = from.indexOf(re, k);
-  C.lights_fragment_begin = 'vec3 giWp = ( vec4( - vViewPosition, 0. ) * viewMatrix ).xyz + cameraPosition;\n' + from.slice(0, k) + info + '\ngiLamp( giLampA[ i ], giLampB[ i ], giWp, directLight );\n' + from.slice(k + info.length, j) + 'if ( directLight.visible ) ' + from.slice(j);
+  C.lights_fragment_begin = 'vec3 giWp = ( vec4( - vViewPosition, 0. ) * viewMatrix ).xyz + cameraPosition;\n' + from.slice(0, k) + info + '\nif ( giLampB[ i ].z > .5 && distance( pointLight.position, geometryPosition ) < .19 ) directLight.visible = false; // not its own shade\ngiLamp( giLampA[ i ], giLampB[ i ], giWp, directLight );\n' + from.slice(k + info.length, j) + 'if ( directLight.visible ) ' + from.slice(j);
   // Lamp shadows that are crisp where things touch and soften with distance, as from a real lampshade.
   // (shadowRadius carries the size of the lamp in metres.)
   const sp = C.shadowmap_pars_fragment, a = sp.indexOf('float getPointShadow('), b = sp.lastIndexOf('#endif');
@@ -89,20 +106,28 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
     if (dist > shadowCameraFar || dist < shadowCameraNear) return 1.;
     vec2 tx = vec2(1.) / (shadowMapSize * vec2(4., 2.));
     vec3 d = L / dist, u = normalize(abs(d.y) < .9 ? cross(d, vec3(0., 1., 0.)) : cross(d, vec3(1., 0., 0.))), w = cross(d, u);
-    float range = shadowCameraFar - shadowCameraNear, here = (dist - shadowCameraNear) / range + shadowBias;
+    float range = shadowCameraFar - shadowCameraNear;
+    // The surface itself is a plane through here: each sample is compared with where its own ray meets that
+    // plane, so a wall seen at a slant doesn't cast a shadow on itself.
+    vec3 g = cross(dFdx(L), dFdy(L)); float gl = length(g); g = gl > 1e-12 ? g / gl : d; float face = dot(L, g);
     float phi = giNoise() * 6.2831853, sum = 0., n = 0.;
-    float R = min(shadowRadius * 1.1, .16);
+    // Allow for the shadow map's own coarseness, which matters most where light skims a surface.
+    float c = max(abs(face) / dist, .02), slack = (.006 + min(.075, 2.6 / shadowMapSize.x * dist * sqrt(max(0., 1. - c * c)) / c)) / range;
+    float R = min(shadowRadius * 1.1, .14);
+    #define GI_AT(o) (abs(dot(o, g)) > 1e-4 ? clamp(face / dot(o, g), dist * .55, dist * 1.8) : dist)
     for (int i = 0; i < GI_FIND; i ++) {
       float r = R * sqrt((float(i) + .5) / float(GI_FIND)), a = float(i) * 2.3999632 + phi;
-      float z = unpackRGBAToDepth(texture2D(shadowMap, cubeToUV(d + (u * cos(a) + w * sin(a)) * r, tx.y)));
-      if (z < here) { sum += z; n += 1.; }
+      vec3 o = normalize(d + (u * cos(a) + w * sin(a)) * r);
+      float z = unpackRGBAToDepth(texture2D(shadowMap, cubeToUV(o, tx.y)));
+      if (z < (GI_AT(o) - shadowCameraNear) / range - slack) { sum += z; n += 1.; }
     }
     if (n < .5) return 1.;
     float zb = sum / n * range + shadowCameraNear;
-    float pen = clamp(shadowRadius * (dist - zb) / (zb * dist), 1.2 / shadowMapSize.x, .16), lit = 0.;
+    float pen = clamp(shadowRadius * (dist - zb) / (zb * dist), 1.2 / shadowMapSize.x, .14), lit = 0.;
     for (int i = 0; i < GI_TAPS; i ++) {
       float r = pen * sqrt((float(i) + .5) / float(GI_TAPS)), a = float(i) * 2.3999632 + phi;
-      lit += texture2DCompare(shadowMap, cubeToUV(d + (u * cos(a) + w * sin(a)) * r, tx.y), here);
+      vec3 o = normalize(d + (u * cos(a) + w * sin(a)) * r);
+      lit += texture2DCompare(shadowMap, cubeToUV(o, tx.y), (GI_AT(o) - shadowCameraNear) / range - slack);
     }
     return mix(1., lit / float(GI_TAPS), shadowIntensity);
   }
@@ -125,7 +150,7 @@ THREE.ShaderChunk.lights_fragment_maps = THREE.ShaderChunk.lights_fragment_maps 
     iblIrradiance = vec3( 0. );
     #if defined( RE_IndirectSpecular )
       // Reflections can't be brighter than the light in this part of the room.
-      float occ = clamp(dot(amb, vec3(.2126,.7152,.0722)) / giRef, .12, 1.6);
+      float occ = clamp(dot(amb, vec3(.2126,.7152,.0722)) / giRef, .3, 1.6);
       radiance *= occ;
     #endif
   } else {
@@ -137,6 +162,15 @@ THREE.ShaderChunk.lights_fragment_maps = THREE.ShaderChunk.lights_fragment_maps 
 }
 #endif
 `;
+
+/** Tells the shaders where the rooms are. */
+export function setRooms(rooms: { level: number; rects: [number, number, number, number][] }[], storey: [number, number, number, number]) {
+  const of = (lv: number) => rooms.filter((r) => r.level === lv).flatMap((r) => r.rects);
+  const lower = of(0), all = [...lower, ...of(1)].slice(0, ROOMS);
+  U.giUp.value = lower.length;
+  U.giStorey.value.set(...storey);
+  U.giRooms.value.forEach((v, i) => { const r = all[i]; if (r) v.set(r[0], r[1], r[0] + r[2], r[1] + r[3]); else v.set(1e3, 1e3, 1e3, 1e3); });
+}
 
 /** Gives a material access to the light grid. */
 export function patchMaterial(m: THREE.Material) {

@@ -152,7 +152,7 @@ const fittings: Fitting[] = [
   { type: 'radiator', level: 1, x: 1.55, z: D - 0.05, rot: 180, w: 0.62, h: 0.45, d: 0.09, elev: 0.2, color: '#f4f4f2' },
   { type: 'radiator', level: 1, x: 1.8, z: 0.05, w: 0.5, h: 0.6, d: 0.09, elev: 0.16, color: '#f4f4f2' },
   // Curtains and blinds
-  { type: 'curtains', name: 'Curtains', level: 0, x: 2.15, z: D - 0.12, rot: 180, w: 2.6, d: 0.14, h: 2.28, color: '#a5988a' },
+  { type: 'curtains', name: 'Curtains', level: 0, x: 2.15, z: D - 0.12, rot: 180, w: 2.6, d: 0.14, h: 2.28, color: '#b0a18c' },
   { type: 'romanblind', name: 'Roman blind', level: 1, x: 1.7, z: D + 0.05, rot: 180, w: 1.34, d: 0.05, h: 0.36, elev: 1.74, color: '#ded5c4' },
   { type: 'romanblind', name: 'Roman blind', level: 1, x: 1.0, z: -0.05, w: 0.76, d: 0.05, h: 0.62, elev: 1.48, color: '#ded5c4' },
   { type: 'romanblind', name: 'Roman blind', level: 1, x: 2.6, z: -0.05, w: 0.76, d: 0.05, h: 0.72, elev: 1.38, color: '#ded5c4' },
@@ -184,7 +184,7 @@ const balustrades: Balustrade[] = [
   { level: 1, a: [SX - 0.03, B2 + 0.1], b: [SX - 0.03, Z_TOP], ya: 0, yb: 0, newelA: true, newelB: true },
 ];
 
-const NW = W + 2 * T_EXT; // width of the houses either side
+const NW = W + 2 * T_EXT + 0.02; // width of the houses either side
 const PX = W + 0.15; // our boundary on the left; on the right it's at -0.15
 const G0 = D + T_EXT; // back face of the house, where the garden starts
 const GEND = G0 + 10.6; // back fence
@@ -291,8 +291,8 @@ export const canford: HouseDef = {
   fittings,
   canopy: { x0: 1.14, x1: 3.84, depth: 0.7, y: 2.4 },
   neighbours: [
-    [-T_EXT - NW, -T_EXT, NW, D + 2 * T_EXT],
-    [W + T_EXT, -T_EXT, NW, D + 2 * T_EXT],
+    [-T_EXT - NW + 0.02, -T_EXT, NW, D + 2 * T_EXT],
+    [W + T_EXT - 0.02, -T_EXT, NW, D + 2 * T_EXT],
   ],
   backdrop: [
     // over the back fence: the garage gable and the flats either side of it

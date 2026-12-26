@@ -10,7 +10,7 @@ import { EXRLoader } from 'three/examples/jsm/loaders/EXRLoader.js';
 import { N8AOPass } from 'n8ao';
 import { buildHouse, LOGIC, proxy, type Door, type HouseScene } from './house';
 import { configureTextures, onTextureReady, setEveningMaterials } from './materials';
-import { TONE, brightnessAt, LAMPS, light, loadGrid, shadowSamples, useGrid, type LightGrid } from './light';
+import { TONE, brightnessAt, LAMPS, light, loadGrid, setRooms, shadowSamples, useGrid, type LightGrid } from './light';
 import { DAY, EVE, makeSky } from './sky';
 import { buildItemGroup } from '../data/catalogue';
 
@@ -152,6 +152,7 @@ export class Viewer {
       this.scene.add(l);
     }
 
+    setRooms(def.rooms as Parameters<typeof setRooms>[0], [def.levels[0].y, def.levels[0].y + def.levels[0].ceiling, def.levels[1].y, def.levels[1].y + def.levels[1].ceiling]);
     this.house = buildHouse(def);
     this.scene.add(this.house.root, this.itemsRoot, this.mGroup);
     const c = this.house.bounds.getCenter(new THREE.Vector3());
@@ -277,8 +278,8 @@ export class Viewer {
   setQuality(q: Quality) {
     this.quality = q;
     this.ao.configuration.halfRes = q !== 'high';
-    this.ao.configuration.intensity = q === 'high' ? 2.6 : 2.1;
-    this.ao.configuration.aoRadius = 0.6;
+    this.ao.configuration.intensity = q === 'high' ? 2.2 : 1.8;
+    this.ao.configuration.aoRadius = 0.34;
     this.ao.setQualityMode('Medium');
     this.ao.configuration.denoiseRadius = q === 'high' ? 12 : 8;
     const size = q === 'high' ? 4096 : q === 'balanced' ? 2048 : 1024;
@@ -306,10 +307,16 @@ export class Viewer {
 
   /** Day or evening: which light is on, what the lamps, windows and sky do. */
   setEvening(on: boolean) {
+    this.wantEvening = on;
+    // Wait for the evening's light to arrive, so no room is ever seen half lit.
+    if (on && !this.grids.eve) { this.loadLight('eve').then(() => { if (this.wantEvening && !this.evening) this.switchLight(true); }); return; }
+    this.switchLight(on);
+  }
+  private wantEvening = false;
+  private switchLight(on: boolean) {
     this.evening = on;
     setEveningMaterials(on);
     this.updateLight();
-    if (on && !this.grids.eve) this.loadLight('eve');
   }
   async loadLight(k: 'day' | 'eve') {
     try {
@@ -327,7 +334,7 @@ export class Viewer {
     this.sun.intensity = eve ? 0 : plan ? 0.35 : 1;
     this.sun.visible = !eve;
     this.sun.castShadow = !plan;
-    this.hemi.color.copy(S.horizon).lerp(S.top, 0.3);
+    this.hemi.color.copy(S.horizon).lerp(S.top, eve ? 0.3 : 0.08);
     this.hemi.groundColor.copy(S.ground);
     this.hemi.intensity = eve ? 6 : 1.7;
     light.giGain.value.set(eve ? 1 : DAY_FILL, eve ? 1 : 0.68);
@@ -397,13 +404,13 @@ export class Viewer {
       r.b.z = pend ? 1 : 0;
       // light on the landing and in the hall carries up and down the stair well
       if (l.x > 2.2 && l.x < 2.9 && l.z < 4.5) { r.b.x = -0.3; r.b.y = 5.3; }
-      all.push({ p, c: new THREE.Color(...LAMP[l.kind]), size: pend ? 0.09 : 0.14, drum: pend, ...r });
+      all.push({ p, c: new THREE.Color(...LAMP[l.kind]), size: pend ? 0.055 : 0.12, drum: pend, ...r });
     }
     for (const g of this.itemGroups.values()) if (g.visible) g.traverse((o) => {
       if (!o.userData.lamp) return;
       const p = o.getWorldPosition(new THREE.Vector3()), k = o.userData.lamp;
       if (p.x < -0.2 || p.z < -0.2 || p.x > this.def.footprint[2] + 0.2 || p.z > this.def.footprint[3] + 0.2) return;
-      all.push({ p, c: new THREE.Color(1.24, 1.04, 0.8).multiplyScalar(k), size: 0.07, drum: true, ...(() => { const r = reach(p); r.b.z = 1; return r; })() });
+      all.push({ p, c: new THREE.Color(1.24, 1.04, 0.8).multiplyScalar(k), size: 0.05, drum: true, ...(() => { const r = reach(p); r.b.z = 1; return r; })() });
     });
     return all;
   }
@@ -448,7 +455,7 @@ export class Viewer {
     if (this.mode === 'walk') {
       const f = this.walker.forward(), p = this.walkCam.position, b0 = brightnessAt(p), b1 = brightnessAt(p.clone().addScaledVector(f, 1.1));
       if (b0 === null) want = eve ? 5 : 1.05;
-      else { const b = b0 * 0.45 + (b1 ?? b0) * 0.55; want = eve ? THREE.MathUtils.clamp(3.3 / (b + 0.3), 1.9, 6.4) : THREE.MathUtils.clamp(3.0 / (b + 0.24), 1.5, 6); }
+      else { const b = b0 * 0.45 + (b1 ?? b0) * 0.55; want = eve ? THREE.MathUtils.clamp(2.95 / (b + 0.3) ** 0.62, 2.0, 5) : THREE.MathUtils.clamp(3.0 / (b + 0.24), 1.5, 6); }
     } else want = this.mode === 'plan' ? 3.2 : this.floor === 'all' ? (eve ? 2.6 : 1.05) : eve ? 2.3 : 1.8;
     if (!this.exposure) this.exposure = want;
     const e = this.exposure + (want - this.exposure) * Math.min(1, dt * 2.2);
@@ -913,7 +920,9 @@ export class Viewer {
     if (gap <= 0) return;
     // away from the leaf, in the direction it's moving
     const [, , cx, cz] = this.leafAt(d, Math.min(1, d.t + 0.05));
-    if (dist < 0.03 || (cx - bx) * nx + (cz - bz) * nz < 0) { nx = cx - bx; nz = cz - bz; }
+    const rx = p.x - ax, rz = p.z - az, rr = Math.hypot(rx, rz);
+    if (rr > d.len * 0.55) { nx = rx; nz = rz; } // near the handle: back out of its reach
+    else if (dist < 0.03 || (cx - bx) * nx + (cz - bz) * nz < 0) { nx = cx - bx; nz = cz - bz; }
     const l = Math.hypot(nx, nz); if (l < 1e-5) return;
     this.walker.shove((nx / l) * Math.min(gap, 0.13), (nz / l) * Math.min(gap, 0.13));
   }
@@ -952,10 +961,26 @@ export class Viewer {
     return moving;
   }
 
+  private drew = false;
+  private slow = 0;
+  private frames = 0;
+  /** If the picture can't keep up while things are moving, draw it at a lower resolution until it can. */
+  private pace(gap: number) {
+    if (!this.drew || gap > 400 || document.hidden) { this.frames = 0; return; }
+    this.slow = this.frames ? this.slow * 0.93 + gap * 0.07 : gap;
+    const now = this.renderer.getPixelRatio();
+    if (++this.frames < 45 || this.slow < 42 || now <= 0.75) return;
+    this.renderer.setPixelRatio(Math.max(0.75, now * 0.8));
+    this.composer.setPixelRatio(this.renderer.getPixelRatio());
+    this.resize();
+    this.frames = 0;
+  }
+
   // ---------- frame loop ----------
   private loop(t: number) {
     requestAnimationFrame((tt) => this.loop(tt));
-    const dt = Math.min(0.05, (t - this.last) / 1000);
+    const gap = t - this.last, dt = Math.min(0.05, gap / 1000);
+    this.pace(gap);
     this.last = t;
     let need = this.dirty;
     if (this.mode === 'walk') {
@@ -969,6 +994,7 @@ export class Viewer {
     else if (this.swinging.length) { for (const p of this.swinging) this.redrawShadows(p); this.swinging.length = 0; need = true; }
     if (this.mode === 'walk' && need) { this.updateZone(); this.placeLamps(); this.updateEnvironment(); }
     if (this.expose(dt)) need = true;
+    this.drew = need;
     if (!need) return;
     this.dirty = false;
     if (this.mode === 'walk') { this.walkCam.getWorldDirection(this.gaze); this.glass.place(this.walkCam.position, this.gaze); } else this.glass.hide();
