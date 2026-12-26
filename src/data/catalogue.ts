@@ -350,6 +350,11 @@ export const catalogue: CatalogueEntry[] = [
   { key: 'pothos', label: 'Trailing plant', cat: 'Living', w: 0.4, d: 0.4, h: 0.4, color: '#b4605c', build: M.pothos },
   { key: 'ceilinglight', label: 'Flush ceiling light', cat: 'Living', w: 0.3, d: 0.3, h: 0.08, elev: 2.32, color: '#ffffff', build: M.ceilinglight },
   { key: 'smokealarm', label: 'Smoke alarm', cat: 'Other', w: 0.12, d: 0.12, h: 0.045, elev: 2.355, color: '#ffffff', build: M.smokealarm },
+  { key: 'dressingset', label: 'Mirror and scent tray', cat: 'Bedroom', w: 0.55, d: 0.4, h: 0.32, color: '#6b4648', build: M.dressingset },
+  { key: 'linencupboard', label: 'Linen shelves', cat: 'Bedroom', w: 1.0, d: 0.6, h: 1.5, color: '#b58f66', build: M.linencupboard },
+  { key: 'ironingboard', label: 'Ironing board', cat: 'Other', w: 0.34, d: 0.14, h: 1.35, color: '#5b7389', build: M.ironingboard },
+  { key: 'thermostat', label: 'Heating control', cat: 'Other', w: 0.17, d: 0.025, h: 0.095, elev: 1.5, color: '#ffffff', build: M.thermostat },
+  { key: 'handbasin', label: 'Wall-hung basin', cat: 'Bathroom', w: 0.46, d: 0.38, h: 0.85, color: '#ffffff', surface: 'ceramic', build: M.handbasin },
   { key: 'socket', label: 'Socket or switch', cat: 'Other', w: 0.146, d: 0.01, h: 0.086, elev: 0.4, color: '#ffffff', build: M.socket },
 
 ];
@@ -375,10 +380,11 @@ export function buildItemGroup(type: string, w: number, d: number, h: number, co
   g.add(...mergeMeshes(raw));
   // lamps keep a marker for where the bulb is
   raw.traverse((o) => {
-    if (!o.userData.lamp) return;
+    if (!o.userData.lamp && !o.userData.mirror) return;
     const p = new THREE.Object3D();
-    o.getWorldPosition(p.position);
-    p.userData.lamp = o.userData.lamp;
+    o.updateWorldMatrix(true, false);
+    p.applyMatrix4(o.matrixWorld);
+    Object.assign(p.userData, { lamp: o.userData.lamp, mirror: o.userData.mirror });
     g.add(p);
   });
   raw.traverse((o) => (o as THREE.Mesh).geometry?.dispose());

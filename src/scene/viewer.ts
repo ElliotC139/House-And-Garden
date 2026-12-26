@@ -4,14 +4,13 @@ import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRe
 import type { HouseDef, Item, ViewMode } from '../types';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { EXRLoader } from 'three/examples/jsm/loaders/EXRLoader.js';
 import { N8AOPass } from 'n8ao';
-import { buildHouse, LOGIC, proxy, type HouseScene } from './house';
+import { buildHouse, LOGIC, proxy, type Door, type HouseScene } from './house';
 import { configureTextures, onTextureReady, setEveningMaterials } from './materials';
-import { brightnessAt, light, loadGrid, useGrid, type LightGrid } from './light';
+import { TONE, brightnessAt, LAMPS, light, loadGrid, shadowSamples, useGrid, type LightGrid } from './light';
 import { DAY, EVE, makeSky } from './sky';
 import { buildItemGroup } from '../data/catalogue';
 
@@ -22,9 +21,12 @@ const DAY_FILL = 2.3;
 /** high: full shading and sharp shadows; balanced: half-resolution shading (phones); fast: no extra shading. */
 export type Quality = 'high' | 'balanced' | 'fast';
 import type { Store } from '../store';
+import { LookingGlass } from './mirror';
 import { Walker } from './walker';
 import { formatLen } from '../units';
 
+/** Brightness and colour of the ceiling lights: warm white bulbs in linen shades, daylight-white bathroom fittings. */
+const LAMP = { pendant: [1.62, 1.44, 1.27], flush: [1.5, 1.56, 1.6] } as const;
 export type Floor = 0 | 1 | 'all';
 
 export class Viewer {
@@ -58,7 +60,7 @@ export class Viewer {
   private quality: Quality = 'high';
   private skyMesh = makeSky();
   private hemi = new THREE.HemisphereLight();
-  /** Lamps on furniture light the room for real in the evening; the few nearest you are lit, with shadows. */
+  /** In the evening the ceiling lights and furniture lamps nearest you are real lights with soft shadows. */
   private pool: THREE.PointLight[] = [];
   private grids: { day?: LightGrid; eve?: LightGrid } = {};
   private envIn: THREE.Texture | null = null;
@@ -89,8 +91,7 @@ export class Viewer {
     // Nothing in the house moves except doors, so shadows are only redrawn when something changes.
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
-    // Filmic tone mapping, like a camera: rich contrast, bright skies roll off softly.
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMapping = THREE.CustomToneMapping; // see light.ts
     el.append(this.renderer.domElement);
     this.renderer.domElement.className = 'gl';
     this.labels = new CSS2DRenderer();
@@ -138,12 +139,14 @@ export class Viewer {
     this.sun.shadow.normalBias = 0.02;
     this.sun.shadow.radius = 2.5;
     this.scene.add(this.sun, this.sun.target);
-    for (let i = 0; i < 3; i++) {
-      const l = new THREE.PointLight('#ffd3a1', 0, 7, 2);
+    shadowSamples(mobile);
+    for (let i = 0; i < LAMPS; i++) {
+      const l = new THREE.PointLight('#ffffff', 0, 9, 2);
       l.castShadow = true;
-      l.shadow.mapSize.set(mobile ? 512 : 1024, mobile ? 512 : 1024);
-      l.shadow.camera.near = 0.06;
-      l.shadow.bias = -0.002; l.shadow.normalBias = 0.02; l.shadow.radius = 5;
+      l.shadow.mapSize.setScalar(mobile ? 384 : 768);
+      l.shadow.camera.near = 0.06; l.shadow.camera.far = 9;
+      l.shadow.bias = -0.0022; l.shadow.normalBias = 0.012; l.shadow.radius = 0.1;
+      l.shadow.autoUpdate = false;
       l.visible = false;
       this.pool.push(l);
       this.scene.add(l);
@@ -169,16 +172,17 @@ export class Viewer {
     // A soft glow around bright windows, lamps and sunlit surfaces.
     this.bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.16, 0.6, 1.0);
     this.composer.addPass(this.bloom);
-    this.composer.addPass(new OutputPass());
     // Colour grade: a touch more contrast and saturation, warm highlights, cool shadows, gentle vignette.
     this.grade = new ShaderPass({
-      uniforms: { tDiffuse: { value: null }, contrast: { value: 1.03 }, saturation: { value: 1.06 }, vignette: { value: 0.22 } },
+      uniforms: { tDiffuse: { value: null }, toneMappingExposure: { value: 1 }, contrast: { value: 1.03 }, saturation: { value: 1.08 }, vignette: { value: 0.22 } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `
-        uniform sampler2D tDiffuse; uniform float contrast, saturation, vignette; varying vec2 vUv;
+        uniform sampler2D tDiffuse; uniform float contrast, saturation, vignette, toneMappingExposure; varying vec2 vUv;
+        ${TONE}
         void main() {
           vec4 c = texture2D(tDiffuse, vUv);
-          vec3 col = c.rgb;
+          vec3 col = CustomToneMapping(c.rgb);
+          col = mix(col * 12.92, 1.055 * pow(max(col, vec3(1e-5)), vec3(1. / 2.4)) - .055, step(.0031308, col));
           float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
           col = mix(vec3(l), col, saturation);
           col = (col - 0.5) * contrast + 0.5;
@@ -260,6 +264,7 @@ export class Viewer {
     this.plan.addEventListener('change', () => (this.dirty = true));
 
     this.walker = new Walker(this);
+    this.glass = new LookingGlass(this.scene, mobile);
 
     new ResizeObserver(() => this.resize()).observe(el);
     this.resize();
@@ -327,10 +332,10 @@ export class Viewer {
     this.hemi.intensity = eve ? 6 : 1.7;
     light.giGain.value.set(eve ? 1 : DAY_FILL, eve ? 1 : 0.68);
     this.forgetViews();
-    if (eve ? this.grids.eve : this.grids.day) useGrid((eve ? this.grids.eve : this.grids.day)!);
+    if (eve ? this.grids.eve : this.grids.day) useGrid((eve ? this.grids.eve : this.grids.day)!, this.live);
     this.placeLamps(true);
     this.updateEnvironment();
-    this.renderer.shadowMap.needsUpdate = true;
+    this.redrawShadows();
     this.exposure = 0;
     this.dirty = true;
   }
@@ -362,6 +367,7 @@ export class Viewer {
     if (at.distanceTo(this.walkCam.position) > 2.2) at.lerp(this.walkCam.position, 0.4);
     const rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType }), cam = new THREE.CubeCamera(0.12, 120, rt);
     cam.position.copy(at);
+    this.glass.hide();
     const hide = [this.selHelper, this.hoverRing, this.grid], was = hide.map((o) => o.visible);
     hide.forEach((o) => (o.visible = false));
     if (this.envIn) this.scene.environment = this.envIn;
@@ -370,25 +376,70 @@ export class Viewer {
     hide.forEach((o, i) => (o.visible = was[i]));
     const pm = new THREE.PMREMGenerator(this.renderer), out = pm.fromCubemap(rt.texture);
     pm.dispose(); rt.dispose();
-    const v = { tex: out.texture, rt: out, level: Math.max(0.05, brightnessAt(at) ?? 1) };
+    const v = { tex: out.texture, rt: out, level: Math.max(0.05, brightnessAt(at, true) ?? 1) };
     this.views.set(key, v);
     this.taking = false;
     return v;
   }
   private forgetViews() { for (const v of this.views.values()) v.rt.dispose(); this.views.clear(); }
-  /** Puts the pool of real lights in the furniture lamps closest to the viewer. */
   private lampKey = '';
+  /** Are the lamps drawn as real lights? Only indoors: from outside or above, the baked light does the whole house. */
+  private live = false;
+  /** Everything that shines indoors: where it is, its colour, and the part of the house it can reach. */
+  private lights() {
+    const all: { p: THREE.Vector3; c: THREE.Color; size: number; drum: boolean; a: THREE.Vector4; b: THREE.Vector4; level: number }[] = [];
+    const reach = (p: THREE.Vector3) => {
+      const up = p.y > this.def.levels[1].y, y0 = up ? this.def.levels[1].y - 0.02 : -0.3, y1 = up ? 5.3 : this.def.levels[1].y - 0.02;
+      return { a: new THREE.Vector4(-0.4, -0.4, this.def.footprint[2] + 0.4, this.def.footprint[3] + 0.4), b: new THREE.Vector4(y0, y1, 0, 0), level: up ? 1 : 0 };
+    };
+    for (const l of this.house.lamps) {
+      const p = new THREE.Vector3(l.x, l.y, l.z), r = reach(p), pend = l.kind === 'pendant';
+      r.b.z = pend ? 1 : 0;
+      // light on the landing and in the hall carries up and down the stair well
+      if (l.x > 2.2 && l.x < 2.9 && l.z < 4.5) { r.b.x = -0.3; r.b.y = 5.3; }
+      all.push({ p, c: new THREE.Color(...LAMP[l.kind]), size: pend ? 0.09 : 0.14, drum: pend, ...r });
+    }
+    for (const g of this.itemGroups.values()) if (g.visible) g.traverse((o) => {
+      if (!o.userData.lamp) return;
+      const p = o.getWorldPosition(new THREE.Vector3()), k = o.userData.lamp;
+      if (p.x < -0.2 || p.z < -0.2 || p.x > this.def.footprint[2] + 0.2 || p.z > this.def.footprint[3] + 0.2) return;
+      all.push({ p, c: new THREE.Color(1.24, 1.04, 0.8).multiplyScalar(k), size: 0.07, drum: true, ...(() => { const r = reach(p); r.b.z = 1; return r; })() });
+    });
+    return all;
+  }
+  /** Puts the pool of real lights in the lamps closest to you. */
   private placeLamps(force = false) {
+    const live = this.evening && this.mode === 'walk' && !!this.grids.eve?.bounced && brightnessAt(this.walkCam.position) !== null;
+    if (live !== this.live) { this.live = live; force = true; if (this.evening && this.mode !== 'plan' && this.grids.eve) useGrid(this.grids.eve, live); }
     if (!this.evening || this.mode === 'plan') { for (const l of this.pool) l.visible = false; this.lampKey = ''; return; }
-    const eye = this.mode === 'walk' ? this.walkCam.position : this.orbit.target, all: { p: THREE.Vector3; w: number; d: number }[] = [];
-    for (const g of this.itemGroups.values()) if (g.visible) g.traverse((o) => { if (o.userData.lamp) { const p = o.getWorldPosition(new THREE.Vector3()); all.push({ p, w: o.userData.lamp, d: p.distanceTo(eye) + Math.abs(p.y - eye.y) * 3 }); } });
-    all.sort((a, b) => a.d - b.d);
+    const eye = this.walkCam.position, foot = eye.y - 1.6, L1 = this.def.levels[1].y;
+    const onStairs = foot > 0.3 && foot < L1 - 0.15, lv = foot >= L1 - 0.15 ? 1 : 0;
+    // From outside, only the lamps on the furniture need adding: the baked light has the ceiling lights in it.
+    const all = this.lights().filter((l) => live || !this.house.lamps.some((h) => h.x === l.p.x && h.z === l.p.z && h.y === l.p.y)).map((l) => {
+      let d = Math.hypot(l.p.x - eye.x, l.p.z - eye.z);
+      if (live && l.level !== lv && !onStairs) d += l.b.x < 0 && l.b.y > 5 ? 2.5 : 20;
+      return { ...l, d };
+    }).sort((a, b) => a.d - b.d);
     const use = all.slice(0, this.pool.length), key = use.map((l) => l.p.toArray().map((v) => v.toFixed(2))).sort().join();
     if (key === this.lampKey && !force) return;
     this.lampKey = key;
-    this.pool.forEach((l, i) => { const u = use[i]; l.visible = true; l.intensity = u ? u.w * 1.5 : 0; if (u) l.position.copy(u.p); });
+    // A lamp that's staying on keeps its place, so its shadows needn't be redrawn.
+    const free = new Set(this.pool.keys()), wait: typeof use = [];
+    for (const u of use) { const i = [...free].find((k) => this.pool[k].intensity > 0 && this.pool[k].position.distanceTo(u.p) < 1e-4); if (i === undefined) wait.push(u); else { free.delete(i); if (force) this.pool[i].shadow.needsUpdate = true; } }
+    for (const i of free) {
+      const l = this.pool[i], u = wait.shift(), A = light.giLampA.value[i], B = light.giLampB.value[i];
+      l.intensity = u ? 1 : 0;
+      if (u) { l.position.copy(u.p); l.color.copy(u.c); l.shadow.radius = u.size; A.copy(u.a); B.copy(u.b); l.shadow.needsUpdate = true; }
+      else { A.set(0, 0, 0, 0); B.set(0, 0, 0, 0); }
+    }
+    for (const l of this.pool) l.visible = true;
     this.renderer.shadowMap.needsUpdate = true;
     this.dirty = true;
+  }
+  /** Something moved near p (or anywhere): redraw the shadows of the lamps that could see it. */
+  private redrawShadows(p?: THREE.Vector3) {
+    for (const l of this.pool) if (l.intensity && (!p || l.position.distanceTo(p) < 4)) l.shadow.needsUpdate = true;
+    this.renderer.shadowMap.needsUpdate = true;
   }
   /** Like an eye or a camera, the picture brightens indoors and settles outside. */
   private expose(dt: number): boolean {
@@ -396,14 +447,15 @@ export class Viewer {
     let want: number;
     if (this.mode === 'walk') {
       const f = this.walker.forward(), p = this.walkCam.position, b0 = brightnessAt(p), b1 = brightnessAt(p.clone().addScaledVector(f, 1.1));
-      if (b0 === null) want = eve ? 3 : 0.62;
-      else { const b = b0 * 0.45 + (b1 ?? b0) * 0.55; want = eve ? THREE.MathUtils.clamp(1.15 / (b + 0.18), 0.75, 3.2) : THREE.MathUtils.clamp(1.9 / (b + 0.2), 0.95, 3.8); }
-    } else want = this.mode === 'plan' ? 2.3 : this.floor === 'all' ? (eve ? 1.6 : 0.62) : eve ? 1.25 : 1.15;
+      if (b0 === null) want = eve ? 5 : 1.05;
+      else { const b = b0 * 0.45 + (b1 ?? b0) * 0.55; want = eve ? THREE.MathUtils.clamp(3.3 / (b + 0.3), 1.9, 6.4) : THREE.MathUtils.clamp(3.0 / (b + 0.24), 1.5, 6); }
+    } else want = this.mode === 'plan' ? 3.2 : this.floor === 'all' ? (eve ? 2.6 : 1.05) : eve ? 2.3 : 1.8;
     if (!this.exposure) this.exposure = want;
     const e = this.exposure + (want - this.exposure) * Math.min(1, dt * 2.2);
     const moved = Math.abs(want - e) > 0.004;
     this.exposure = moved ? e : want;
     this.renderer.toneMappingExposure = this.exposure;
+    this.grade.uniforms.toneMappingExposure.value = this.exposure;
     return moved;
   }
   /** Everything built in, as coloured triangles, for tools/bake.c. */
@@ -413,7 +465,7 @@ export class Viewer {
     H.root.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh || m.userData.proxy) return;
-      if (H.doors.some((d) => { for (let p: THREE.Object3D | null = m; p; p = p.parent) if (p === d.leaf) return !/front/.test(d.leaf.name) && d.centre.z > 0.01 && d.centre.z < 7.39; return false; })) return; // inner doors stand open
+      if (H.doors.some((d) => { for (let p: THREE.Object3D | null = m; p; p = p.parent) if (p === d.leaf) return !/front/.test(d.leaf.name) && d.centre.z > 0.01 && d.centre.z < this.def.footprint[3] - 0.01; return false; })) return; // inner doors stand open
       const logicOnly = m.layers.mask === 1 << LOGIC;
       if (logicOnly) return;
       const mt = m.material as THREE.MeshStandardMaterial;
@@ -431,11 +483,11 @@ export class Viewer {
       }
     });
     // rooms without a window have their light on in the day too
-    const lamps = evening ? H.lamps : H.lamps.filter((l) => l.kind === 'flush' || (l.y > 2.7 && l.x > 2.9 && l.x < 3.3)), out = new Float32Array(17 + tri.length + lamps.length * 7), I = new Int32Array(out.buffer);
+    const lamps = evening ? H.lamps : H.lamps.filter((l) => l.kind === 'flush' || (l.y > 2.7 && l.x > 2.2 && l.x < 2.9)), out = new Float32Array(17 + tri.length + lamps.length * 7), I = new Int32Array(out.buffer);
     I[0] = tri.length / 15; I[1] = lamps.length;
     out.set([...S.dir.toArray(), S.sun.r, S.sun.g, S.sun.b, ...S.top.toArray(), ...S.horizon.toArray(), ...S.ground.toArray()], 2);
     out.set(tri, 17);
-    lamps.forEach((l, i) => out.set([l.x, l.y, l.z, ...(l.kind === 'pendant' ? [1.36, 1.06, 0.74] : [1.42, 1.4, 1.34]).map((v) => v * (evening ? 1 : 0.16)), l.kind === 'pendant' ? 0 : 1], 17 + tri.length + i * 7));
+    lamps.forEach((l, i) => out.set([l.x, l.y, l.z, ...LAMP[l.kind].map((v) => v * (evening ? 1 : 0.16)), l.kind === 'pendant' ? 0 : 1], 17 + tri.length + i * 7));
     return out;
   }
 
@@ -481,7 +533,8 @@ export class Viewer {
     if (this.mode === 'walk') for (const f of this.house.fittings.children) if (this.zone === 0 && f.userData.fittingLevel === 1) f.visible = false;
     this.updateSelection();
     this.placeLamps(true);
-    this.renderer.shadowMap.needsUpdate = true;
+    this.glass?.find(this.house.fittings, this.itemsRoot);
+    this.redrawShadows();
     this.dirty = true;
   }
 
@@ -521,7 +574,8 @@ export class Viewer {
     for (const [id, g] of this.itemGroups) {
       const it = s.items.get(id)!;
       if (it.h <= 0.3 || it.elev >= 1) continue;
-      const m = proxy(new THREE.Box3(new THREE.Vector3(-it.w / 2, 0, -it.d / 2), new THREE.Vector3(it.w / 2, it.h, it.d / 2)));
+      const k = it.type === 'xmastree' ? 0.27 : 0.5; // you can brush past the branches of a tree
+      const m = proxy(new THREE.Box3(new THREE.Vector3(-it.w * k, 0, -it.d * k), new THREE.Vector3(it.w * k, it.h, it.d * k)));
       m.userData.itemId = id;
       m.applyMatrix4(new THREE.Matrix4().compose(g.position, g.quaternion, g.scale));
       m.updateMatrixWorld(true);
@@ -813,24 +867,87 @@ export class Viewer {
   }
 
   /** Doors stand open in the plan and 3D views; when walking they open as you reach them and close behind you. */
+  /** Where a door's leaf is when it's open by t: its two ends on plan. */
+  private leafAt(d: Door, t: number): [number, number, number, number] {
+    const e = t * t * (3 - 2 * t), dr = Math.atan2(Math.sin(d.openRot - d.closedRot), Math.cos(d.openRot - d.closedRot));
+    const r = d.closedRot + dr * e, x = d.closedPos.x + (d.openPos.x - d.closedPos.x) * e, z = d.closedPos.z + (d.openPos.z - d.closedPos.z) * e;
+    return [x, z, x + Math.sin(r) * d.len * d.dir, z + Math.cos(r) * d.len * d.dir];
+  }
+  /** Would two leaves touch, with one open by ta and the other by tb? */
+  private leavesTouch(a: Door, ta: number, b: Door, tb: number) {
+    if (Math.abs(a.centre.y - b.centre.y) > 1 || a.centre.distanceTo(b.centre) > 1.9) return false;
+    const [ax, az, bx, bz] = this.leafAt(a, ta), [cx, cz, dx, dz] = this.leafAt(b, tb);
+    const near = (px: number, pz: number, x0: number, z0: number, x1: number, z1: number) => { const vx = x1 - x0, vz = z1 - z0, k = Math.max(0, Math.min(1, ((px - x0) * vx + (pz - z0) * vz) / (vx * vx + vz * vz))); return Math.hypot(px - x0 - vx * k, pz - z0 - vz * k); };
+    const side = (px: number, pz: number, qx: number, qz: number, rx: number, rz: number) => Math.sign((qx - px) * (rz - pz) - (qz - pz) * (rx - px));
+    if (side(ax, az, bx, bz, cx, cz) !== side(ax, az, bx, bz, dx, dz) && side(cx, cz, dx, dz, ax, az) !== side(cx, cz, dx, dz, bx, bz)) return true;
+    return Math.min(near(ax, az, cx, cz, dx, dz), near(bx, bz, cx, cz, dx, dz), near(cx, cz, ax, az, bx, bz), near(dx, dz, ax, az, bx, bz)) < 0.05;
+  }
+  private glass!: LookingGlass;
+  private swinging: THREE.Vector3[] = [];
+  private tick = 0;
+  private gaze = new THREE.Vector3();
+  private small = matchMedia('(pointer: coarse)').matches;
+  private doorClash = new Map<Door, Door[]>();
+  /** Pairs of doors that can't both swing: one has to wait for the other, as in the real house. */
+  private clashes(d: Door) {
+    let c = this.doorClash.get(d);
+    if (!c) {
+      const S = [0, 0.2, 0.35, 0.5, 0.65, 0.8, 1];
+      c = this.house.doors.filter((o) => o !== d && o.centre.distanceTo(d.centre) > 0.1 && S.some((t) => S.some((u) => (t > 0 || u > 0) && this.leavesTouch(d, t, o, u))));
+      this.doorClash.set(d, c);
+    }
+    return c;
+  }
+  /** Is p in the quarter circle the leaf sweeps through? */
+  private inSwing(d: Door, p: THREE.Vector3) {
+    const [hx, hz, ax, az] = this.leafAt(d, 0), [ox, oz, bx, bz] = this.leafAt(d, 1), vx = p.x - hx, vz = p.z - hz, r = Math.hypot(vx, vz);
+    if (r > d.len + 0.22) return false;
+    const side = (ux: number, uz: number, wx: number, wz: number) => ux * wz - uz * wx, turn = Math.sign(side(ax - hx, az - hz, bx - ox, bz - oz));
+    return side(ax - hx, az - hz, vx, vz) * turn > -0.1 * d.len && side(vx, vz, bx - ox, bz - oz) * turn > -0.1 * d.len;
+  }
+  /** A door swinging into you moves you back a little. */
+  private stepBack(d: Door) {
+    const p = this.walker.pos, [ax, az, bx, bz] = this.leafAt(d, d.t), vx = bx - ax, vz = bz - az, k = Math.max(0, Math.min(1, ((p.x - ax) * vx + (p.z - az) * vz) / (vx * vx + vz * vz)));
+    let nx = p.x - ax - vx * k, nz = p.z - az - vz * k;
+    const dist = Math.hypot(nx, nz), gap = 0.26 - dist;
+    if (gap <= 0) return;
+    // away from the leaf, in the direction it's moving
+    const [, , cx, cz] = this.leafAt(d, Math.min(1, d.t + 0.05));
+    if (dist < 0.03 || (cx - bx) * nx + (cz - bz) * nz < 0) { nx = cx - bx; nz = cz - bz; }
+    const l = Math.hypot(nx, nz); if (l < 1e-5) return;
+    this.walker.shove((nx / l) * Math.min(gap, 0.13), (nz / l) * Math.min(gap, 0.13));
+  }
+  /** The door you're using swings open as you come to it and shuts behind you. */
   private animateDoors(dt: number): boolean {
     let moving = false;
-    const p = this.walker.pos;
-    for (const d of this.house.doors) {
-      let target = 1;
-      if (this.mode === 'walk') {
-        const dy = Math.abs(d.centre.y - p.y);
-        const dist = Math.hypot(d.centre.x - p.x, d.centre.z - p.z);
-        target = dy < 1.2 && dist < 1.4 ? 1 : 0;
-      }
+    const p = this.walker.pos, doors = this.house.doors, want = new Map<Door, number>();
+    if (this.mode === 'walk') {
+      const fx = -Math.sin(this.walker.yaw), fz = -Math.cos(this.walker.yaw);
+      const near = doors.map((d) => {
+        const dx = d.centre.x - p.x, dz = d.centre.z - p.z, dist = Math.hypot(dx, dz), ahead = dist > 0.05 ? (dx * fx + dz * fz) / dist : 1;
+        // A cupboard opens when you face it; other doors open as you get near, sooner if you're heading for them.
+        // One that swings towards you starts sooner, so it's out of the way when you get there.
+        const mx = (d.openPos.x - d.closedPos.x) || Math.sin(d.openRot) * d.dir, mz = (d.openPos.z - d.closedPos.z) || Math.cos(d.openRot) * d.dir, towards = mx * dx + mz * dz < 0;
+        const reach = d.cupboard ? (ahead > 0.8 ? 1.9 : ahead > 0.4 || dist < 0.5 ? 1.2 : 0) : dist < 0.6 ? 9 : ahead > 0.3 ? (towards && ahead > 0.7 ? 2.1 : 1.6) : d.t > 0 ? 1.15 : 0.85;
+        return { d, dist, on: Math.abs(d.centre.y - p.y) < 1.2 && dist < reach, score: dist - ahead * 0.7 - (dist < 0.45 ? 1 : 0) - (d.t > 0.5 ? 0.12 : 0) };
+      }).filter((n) => n.on).sort((a, b) => a.score - b.score);
+      // Never shut a door on someone standing in its way.
+      for (const d of doors) if (d.t > 0.02 && Math.abs(d.centre.y - p.y) < 1.2 && this.inSwing(d, p)) want.set(d, 1);
+      for (const n of near) if (!this.clashes(n.d).some((o) => want.get(o) === 1)) want.set(n.d, 1);
+    } else for (const d of doors) want.set(d, d.cupboard ? 0 : 1);
+    for (const d of doors) {
+      const target = want.get(d) ?? 0;
       if (d.t === target) continue;
-      d.t = target > d.t ? Math.min(target, d.t + dt * 2.2) : Math.max(target, d.t - dt * 1.6);
-      const e = d.t * d.t * (3 - 2 * d.t);
-      let diff = d.openRot - d.closedRot;
-      diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+      const next = target > d.t ? Math.min(1, d.t + dt * 2.3) : Math.max(0, d.t - dt * 1.7);
+      // Wait while another leaf is in the way.
+      if (this.mode === 'walk' && target === 1 && this.clashes(d).some((o) => o.t > 0 && this.leavesTouch(d, next, o, o.t))) continue;
+      d.t = next;
+      if (this.mode === 'walk' && Math.abs(d.centre.y - p.y) < 1.2) this.stepBack(d);
+      const e = d.t * d.t * (3 - 2 * d.t), diff = Math.atan2(Math.sin(d.openRot - d.closedRot), Math.cos(d.openRot - d.closedRot));
       d.leaf.rotation.y = d.closedRot + diff * e;
       d.leaf.position.lerpVectors(d.closedPos, d.openPos, e);
       moving = true;
+      if (!this.swinging.includes(d.centre)) this.swinging.push(d.centre);
     }
     return moving;
   }
@@ -848,11 +965,13 @@ export class Viewer {
       }
     } else if (this.mode === 'orbit') need = this.orbit.update() || need;
     else need = this.plan.update() || need;
-    if (this.animateDoors(dt)) { need = true; this.renderer.shadowMap.needsUpdate = true; }
+    if (this.animateDoors(dt)) { need = true; if (this.tick++ % (this.small ? 3 : 2) === 0) for (const p of this.swinging) this.redrawShadows(p); }
+    else if (this.swinging.length) { for (const p of this.swinging) this.redrawShadows(p); this.swinging.length = 0; need = true; }
     if (this.mode === 'walk' && need) { this.updateZone(); this.placeLamps(); this.updateEnvironment(); }
     if (this.expose(dt)) need = true;
     if (!need) return;
     this.dirty = false;
+    if (this.mode === 'walk') { this.walkCam.getWorldDirection(this.gaze); this.glass.place(this.walkCam.position, this.gaze); } else this.glass.hide();
     if (this.selected) this.updateSelection();
     if (this.quality !== 'fast') {
       this.ao.camera = this.camera;

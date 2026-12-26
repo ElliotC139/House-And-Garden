@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { boxUV, glassMat, glowMat, mat, shade, shadeMat } from '../scene/materials';
 import { Builder, curtainGeo, drapeGeo, noise } from './builder';
+import { dressing, linen, shoeShelves, tree, vegetables } from './detail';
 
 // The pieces in our house, modelled from the walk-through video and photos. Each one is built to the
 // size it's given, so it can still be resized in the app. Front faces local +z, backs sit at -z.
@@ -176,11 +177,10 @@ export const dining: Build = (g, w, d, h, c) => {
 };
 /** Round oak top on a drum of slim black wires. */
 export const roundtable: Build = (g, w, d, h, c) => {
-  g.cyl(0, h - 0.025, 0, w / 2, w / 2, 0.025, c, 56).scale.z = d / w;
-  if (w > 0.75) { g.lathe(0, 0, 0, [[w * 0.26, 0], [w * 0.26, 0.02], [0.06, 0.06], [0.04, 0.3], [0.05, h - 0.05], [0.14, h - 0.026]], shade(c, -0.2)); return; }
-  const m = black(), r = w * 0.4;
-  for (const y of [0.006, h - 0.032]) { const t = g.geo(new THREE.TorusGeometry(r, 0.005, 8, 48), m, 0, y, 0); t.rotation.x = Math.PI / 2; }
-  for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; g.rod([Math.cos(a) * r, 0.006, Math.sin(a) * r], [Math.cos(a) * r, h - 0.03, Math.sin(a) * r], i % 6 ? 0.0028 : 0.008, m, undefined, 6); }
+  void d; const r = w / 2, bk = black(), t = g.lathe(0, h - 0.022, 0, [[0, 0], [r - 0.004, 0], [r, 0.004], [r, 0.018], [r - 0.004, 0.022], [0, 0.022]], mat(c, { kind: 'wood' }), 64); void t;
+  // black wire legs zig-zagging between a ring under the top and a smaller one on the floor
+  const n = 9, R1 = r * 0.82, R0 = r * 0.66; for (const [y, rr] of [[h - 0.028, R1], [0.005, R0]]) { const ring = g.geo(new THREE.TorusGeometry(rr, 0.0042, 8, 56), bk, 0, y, 0); ring.rotation.x = Math.PI / 2; }
+  for (let i = 0; i < n; i++) { const a = (i / n) * 6.283, b = a + 3.1416 / n; for (const s of [a, a + 6.283 / n]) g.rod([Math.cos(b) * R0, 0.005, Math.sin(b) * R0], [Math.cos(s) * R1, h - 0.028, Math.sin(s) * R1], 0.0034, bk); }
 };
 /** The small dark corner table by the French doors: wood top, metal frame, two fabric drawers. */
 export const side: Build = (g, w, d, h, c) => {
@@ -344,7 +344,7 @@ export const mirrorwardrobe: Build = (g, w, d, h, c) => {
   }
 };
 export function mirrorPane(g: Builder, x: number, y: number, z: number, w: number, h: number) {
-  const m = g.box(x, y, z, w, h, 0.004, mat('#f2f5f5', { rough: 0.02, metal: 1 })); m.userData.mirror = true; return m;
+  const m = g.box(x, y, z, w, h, 0.004, mat('#f2f5f5', { rough: 0.02, metal: 1 })); const o = new THREE.Object3D(); o.position.set(x, y + h / 2, z + 0.0032); o.userData.mirror = [w, h]; g.g.add(o); return m;
 }
 /** Arched "bow" cabinet handle. */
 export function bow(g: Builder, at: number[], len: number, vertical: boolean, c = '#1a1a1b', r = 0.007) {
@@ -381,12 +381,7 @@ export const basket: Build = (g, w, d, h, c) => {
   const rim = g.geo(new THREE.TorusGeometry(0.49, 0.022, 10, 56), m, 0, h, 0); rim.rotation.x = Math.PI / 2; rim.scale.set(w, d, 0.6);
   for (const s of [-1, 1]) g.tube([[s * w * 0.49, h - 0.02, -0.06], [s * w * 0.55, h + 0.05, 0], [s * w * 0.49, h - 0.02, 0.06]], 0.009, m, 16);
 };
-export const shelving: Build = (g, w, d, h) => {
-  const m = plastic('#1a1b1c', 0.55), n = 5;
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.cyl(sx * (w / 2 - 0.025), 0, sz * (d / 2 - 0.025), 0.018, 0.018, h, m, 14);
-  for (let i = 0; i < n; i++) { const y = 0.06 + i * ((h - 0.1) / (n - 1)); g.box(0, y, 0, w, 0.035, d, m, 0.008); if (i === n - 1) continue;
-    for (let k = 0; k < 4; k++) { const x = -w / 2 + 0.09 + k * ((w - 0.18) / 3), t = (k + i * 3) % 4, y1 = y + 0.035; if (t === 0) g.soft(x, y1, 0, 0.12, 0.16, 0.2, cloth(['#8c2f39', '#36566b', '#c9b58b'][i % 3]), 0.03); else if (t === 1) g.cyl(x, y1, 0.02, 0.045, 0.045, 0.2, plastic(['#e9e7e0', '#3f7fae', '#d88a2f'][i % 3]), 20); else if (t === 2) g.box(x, y1, 0, 0.12, 0.13, 0.22, cloth('#b08d62')); else for (const q of [-1, 1]) g.cyl(x + q * 0.055, y1, 0.02, 0.052, 0.052, 0.1, cloth('#f3f1ec'), 24); } }
-};
+export const shelving: Build = (g, w, d, h) => shoeShelves(g, w, d, h);
 /** Two-tier black bar trolley, glasses below and bottles on top. */
 export const trolley: Build = (g, w, d, h, c) => {
   const m = black(), top = h - 0.09, mir = mat('#2a2c2e', { kind: 'gloss', rough: 0.1 }); void c;
@@ -414,7 +409,7 @@ export const coatrack: Build = (g, w, d, h) => {
 export function coat(g: Builder, x: number, y: number, z: number, half: number, len: number, m: THREE.Material, seed: number) {
   const NA = 44, NY = 22, pos: number[] = [], idx: number[] = [];
   for (let j = 0; j <= NY; j++) for (let i = 0; i <= NA; i++) {
-    const v = j / NY, a = (i / NA) * Math.PI * 2, open = 0.18 + 0.82 * Math.min(1, v * 4.5) ** 0.8;
+    const v = j / NY, a = (i / NA) * Math.PI * 2, open = 0.3 + 0.7 * Math.min(1, v * 8) ** 0.55;
     const f = 1 + (Math.sin(a * 5 + seed * 2 + noise(a, v * 2, seed) * 2) * 0.12 + noise(a * 2.2 + seed, v * 3, seed) * 0.16) * Math.min(1, v * 2.4);
     pos.push(Math.cos(a) * half * open * f * (1 + v * 0.12), -v * len - (Math.abs(Math.cos(a)) ** 2) * 0.05 * (1 - v), Math.max(-0.045, Math.sin(a) * half * 0.42 * open * f));
   }
@@ -429,7 +424,7 @@ export function coat(g: Builder, x: number, y: number, z: number, half: number, 
 export const tablelamp: Build = (g, w, d, h, c) => {
   g.lathe(0, 0, 0, [[0, 0], [w * 0.24, 0], [w * 0.27, 0.01], [w * 0.27, h * 0.36], [w * 0.22, h * 0.42], [0.01, h * 0.44], [0.008, h * 0.6]], mat('#16171a', { kind: 'ceramic', rough: 0.35 }));
   g.lathe(0, h * 0.5, 0, [[w * 0.42, 0], [w * 0.36, h * 0.5]], shadeMat(c), 40).castShadow = false; void d;
-  lampAt(g, h * 0.72, 0.5);
+  lampAt(g, h * 0.72, 0.22);
 };
 export const cornerlamp: Build = (g, w, d, h, c) => {
   g.lathe(0, 0, 0, [[0, 0], [w * 0.26, 0], [w * 0.26, 0.012], [0.02, 0.02], [0.007, 0.03], [0.007, h * 0.62]], brushed());
@@ -476,8 +471,8 @@ export const curtains: Build = (g, w, d, h, c) => {
   const bk = black(), y = h - 0.03, r = 0.014; g.rod([-w / 2 - 0.06, y, 0], [w / 2 + 0.06, y, 0], r, bk, r, 16);
   for (const s of [-1, 1]) { g.cyl(s * (w / 2 + 0.08), y - 0.022, 0, 0.022, 0.022, 0.044, bk, 20).rotation.z = Math.PI / 2; g.rod([s * w * 0.46, y, 0], [s * w * 0.46, y, -d / 2 - 0.03], 0.008, bk); }
   g.rod([0, y, 0], [0, y, -d / 2 - 0.03], 0.008, bk);
-  const pw = Math.min(0.62, w * 0.22), m = mat(c, { kind: 'fabric', double: true });
-  for (const s of [-1, 1]) { const x = s * (w / 2 - pw / 2 - 0.03); g.geo(curtainGeo(pw, h - 0.02, 7, Math.min(0.058, d * 0.5), s + 3), m, x, h + 0.005, 0); for (let i = 0; i < 14; i++) { const t = g.geo(new THREE.TorusGeometry(0.021, 0.004, 8, 20), bk, x - pw / 2 + (pw / 14) * (i + 0.5), y, 0); t.rotation.y = Math.PI / 2 + (i % 2 ? 0.5 : -0.5); } }
+  const pw = Math.min(0.85, w * 0.3), m = mat(c, { kind: 'fabric', double: true });
+  for (const s of [-1, 1]) { const x = s * (w / 2 - pw / 2 - 0.03); g.geo(curtainGeo(pw, h - 0.02, 5, Math.min(0.068, d * 0.5), s + 3), m, x, h + 0.005, 0); for (let i = 0; i < 10; i++) { const t = g.geo(new THREE.TorusGeometry(0.021, 0.004, 8, 20), bk, x - pw / 2 + (pw / 10) * (i + 0.5), y, 0); t.rotation.y = Math.PI / 2 + (i % 2 ? 0.5 : -0.5); } }
 };
 /** Roman blind, half lowered: a flat drop with soft folds stacked at the bottom. */
 export const romanblind: Build = (g, w, d, h, c) => {
@@ -509,15 +504,15 @@ export const greymat: Build = (g, w, d, h, c) => { g.box(0, 0, 0, w, h, d, mat(c
 
 // ---------------------------------------------------------------- beds
 function bedding(g: Builder, w: number, d: number, top: number, sage: boolean) {
-  const linen = mat('#f4f1ea', { kind: 'fabric' }), n = w > 1.2 ? 2 : 1, pw = (w - 0.12) / n;
+  const linen = mat('#f4f1ea', { kind: 'bedlinen' }), n = w > 1.2 ? 2 : 1, pw = (w - 0.12) / n;
   for (let i = 0; i < n; i++) {
     const x = -w / 2 + 0.06 + pw * (i + 0.5);
-    if (sage) g.pillow(x, top + 0.02, -d / 2 + 0.24, pw - 0.02, 0.46, 0.2, mat('#8f9678', { kind: 'fabric' }), [-0.72, 0.03, 0.02 * (i ? -1 : 1)]);
+    if (sage) g.pillow(x, top + 0.02, -d / 2 + 0.24, pw - 0.02, 0.46, 0.2, mat('#8a9078', { kind: 'bedlinen' }), [-0.72, 0.03, 0.02 * (i ? -1 : 1)]);
     g.pillow(x, top + (sage ? 0.03 : 0), -d / 2 + (sage ? 0.4 : 0.28), pw - 0.03, 0.46, 0.19, linen, [sage ? -0.86 : -1.2, -0.04, 0.03 * (i ? 1 : -1)]);
     if (sage) g.pillow(x * 0.86, top + 0.02, -d / 2 + 0.58, 0.44, 0.34, 0.14, mat('#e9dfcb', { kind: 'stripes' }), [-0.78, 0.12 * (i ? -1 : 1), 0.05]);
   }
   const len = d - 0.62;
-  g.geo(drapeGeo(w + 0.02, len, { l: 0.27, r: 0.27, front: 0.24, back: 0 }, { seed: 2, folds: 0.022, puff: 0.05, rumple: 0.02 }), mat('#f3f0e9', { kind: 'fabric', double: true }), 0, top + 0.05, d / 2 - len / 2 + 0.01);
+  g.geo(drapeGeo(w + 0.02, len, { l: 0.27, r: 0.27, front: 0.24, back: 0 }, { seed: 2, folds: 0.022, puff: 0.065, rumple: 0.034 }), mat('#f3f0e9', { kind: 'bedlinen', double: true }), 0, top + 0.05, d / 2 - len / 2 + 0.01);
   // turned-back top edge
   const roll = g.plush(0, top + 0.02, -d / 2 + 0.66, w + 0.03, 0.1, 0.24, linen, { r: 0.045, puff: 0.012, wrinkle: 0.012, seg: 14 }); roll.rotation.x = 0.04;
 }
@@ -643,7 +638,7 @@ export const vacuum: Build = (g, w, d, h) => { const b = plastic('#1b1c1e'), t =
 export const toilet: Build = (g, w, d, h, c) => {
   void c; const p = porcelain(), H = 0.4, bz = -d / 2, sw = w, sd = d - 0.2;
   // pan: a D-shaped plan swept from foot to rim
-  const plan = (k: number, z0: number, dd: number) => { const o: number[][] = []; for (let i = 0; i <= 28; i++) { const a = -Math.PI / 2 + (i / 28) * Math.PI, e = 2.8; const cs = Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** (2 / e), sn = Math.abs(Math.cos(a)) ** (2 / e); o.push([cs * (sw / 2) * k, z0 + sn * dd]); } return o; };
+  const plan = (k: number, z0: number, dd: number) => { const o: number[][] = []; for (let i = 0; i <= 28; i++) { const a = -Math.PI / 2 + (i / 28) * Math.PI, e = 4.4; const cs = Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** (2 / e), sn = Math.abs(Math.cos(a)) ** (2 / e); o.push([cs * (sw / 2) * k, z0 + sn * dd]); } return o; };
   const L: [number, number, number, number][] = [[0, 0.6, 0.02, 0.36], [0.03, 0.58, 0.02, 0.355], [0.18, 0.62, 0.02, 0.38], [0.3, 0.84, 0.0, sd * 0.95], [0.37, 0.95, 0, sd * 0.99], [H, 0.96, 0, sd]], pos: number[] = [], idx: number[] = []; const N = 29 + 1;
   for (const [y, k, z, dd] of L) { const q = plan(k, bz + 0.17 + z, dd); q.push(q[0]); for (const [x, zz] of q) pos.push(x, y, zz); } for (let j = 0; j < L.length - 1; j++) for (let i = 0; i < N - 1; i++) { const a = j * N + i, b = a + N; idx.push(a, a + 1, b, a + 1, b + 1, b); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals(); g.geo(boxUV(geo), p);
@@ -664,8 +659,11 @@ export const basin: Build = (g, w, d, h) => {
   basinTop(g, w, d, h, false); mixer(g, h, -d / 2 + 0.05); const p = porcelain(), s = g.lathe(0, h - 0.42, 0, [[0, 0], [0.05, 0.004], [0.075, 0.05], [0.09, 0.2], [0.11, 0.32]], p, 28); s.position.z = -d / 2 + 0.09; g.box(0, h - 0.3, -d / 2 + 0.04, 0.16, 0.24, 0.08, p, 0.02);
   g.lathe(-w * 0.36, h, -d / 2 + 0.06, [[0, 0], [0.024, 0], [0.026, 0.01], [0.026, 0.09], [0.012, 0.105], [0.008, 0.13]], mat('#6b3413', { opacity: 0.9, rough: 0.12 }));
 };
+/** Wall-hung basin with nothing underneath but its trap (the en suite). */
+export const handbasin: Build = (g, w, d, h) => { basinTop(g, w, d, h, false); mixer(g, h, -d / 2 + 0.05); g.lathe(-w * 0.3, h, -d / 2 + 0.07, [[0, 0], [0.03, 0], [0.032, 0.012], [0.032, 0.1], [0.013, 0.118], [0.009, 0.15]], mat('#5e2d10', { opacity: 0.93, rough: 0.12 })); g.box(-w * 0.3, h + 0.148, -d / 2 + 0.085, 0.014, 0.012, 0.045, black()); g.tube([[0, h - 0.1, 0.01], [0, h - 0.2, 0.01], [0, h - 0.22, -0.03], [0, h - 0.22, -d / 2]], 0.017, plastic('#f0efec'), 20); };
+export const thermostat: Build = (g, w, d, h) => { const m = plastic('#f3f2ee', 0.4); g.box(0, 0, d / 2, w, h, d, m, 0.004); g.box(-w * 0.2, h * 0.2, d + 0.001, w * 0.42, h * 0.62, 0.001, mat('#1d2326', { rough: 0.2 })); };
 /** Little rectangular cloakroom basin tucked into the corner, tiled upstands behind and to one side. */
-export const cloakbasin: Build = (g, w, d, h) => { basinTop(g, w, d, h, true); mixer(g, h, -d / 2 + 0.045, 0.05); const t = mat('#f3f2ee', { kind: 'tiles' }); g.box(0, h, -d / 2 + 0.005, w + 0.02, 0.24, 0.01, t); g.box(-w / 2 - 0.004, h, 0, 0.01, 0.24, d, t); for (const [x, c] of [[-0.13, '#e8e6df'], [-0.06, '#cdd3d1']] as const) { g.lathe(x, h, -d / 2 + 0.045, [[0, 0], [0.024, 0], [0.024, 0.075], [0.012, 0.095], [0.008, 0.12]], mat(c, { opacity: 0.85, rough: 0.15 })); g.box(x, h + 0.115, -d / 2 + 0.055, 0.012, 0.01, 0.035, plastic('#222')); } g.tube([[0, h - 0.1, 0.01], [0, h - 0.2, 0.01], [0, h - 0.22, -0.03], [0, h - 0.22, -d / 2]], 0.017, plastic('#f0efec'), 20); };
+export const cloakbasin: Build = (g, w, d, h) => { basinTop(g, w, d, h, true); mixer(g, h, -d / 2 + 0.045, 0.05); const t = mat('#f4f3f0', { kind: 'gloss' }); g.box(0, h, -d / 2 + 0.005, w + 0.02, 0.24, 0.012, t, 0.002); g.box(-w / 2 - 0.004, h, 0, 0.01, 0.24, d, t); for (const [x, c] of [[-0.13, '#e8e6df'], [-0.06, '#cdd3d1']] as const) { g.lathe(x, h, -d / 2 + 0.045, [[0, 0], [0.024, 0], [0.024, 0.075], [0.012, 0.095], [0.008, 0.12]], mat(c, { opacity: 0.85, rough: 0.15 })); g.box(x, h + 0.115, -d / 2 + 0.055, 0.012, 0.01, 0.035, plastic('#222')); } g.tube([[0, h - 0.1, 0.01], [0, h - 0.2, 0.01], [0, h - 0.22, -0.03], [0, h - 0.22, -d / 2]], 0.017, plastic('#f0efec'), 20); };
 /** Acrylic bath: flat rim, deep sloped tub, plain panel. */
 export const bath: Build = (g, w, d, h) => {
   const p = mat('#f6f6f4', { kind: 'ceramic', rough: 0.12 }), N = 56, pos: number[] = [], idx: number[] = []; g.box(0, 0, d / 2 - 0.02, w, h - 0.04, 0.018, white(), 0.003); g.box(0, 0, d / 2 - 0.045, w - 0.02, 0.07, 0.02, white());
@@ -706,22 +704,16 @@ export const radiator: Build = (g, w, d, h, c) => {
 };
 export const rollholder: Build = (g, w, d, h) => { void d; const m = brushed(), pr = mat('#f8f7f3', { kind: 'terry' }), roll = (y: number) => g.lathe(0, y, 0, [[0.021, 0], [0.052, 0], [0.054, 0.004], [0.054, 0.096], [0.052, 0.1], [0.021, 0.1], [0.021, 0]], pr, 32); g.lathe(0, 0, 0, [[0, 0], [w / 2, 0], [w / 2, 0.008], [0.01, 0.014]], m); g.cyl(0, 0.01, 0, 0.007, 0.007, h - 0.02, m, 12); for (let i = 0; i < 3; i++) roll(0.02 + i * 0.102); g.tube([[0, h - 0.02, 0], [0, h, 0.02], [0, h - 0.01, 0.05], [0.09, h - 0.01, 0.05]], 0.006, m, 20); const r = g.lathe(0, 0, 0, [[0.021, 0], [0.052, 0], [0.052, 0.1], [0.021, 0.1]], pr, 32); r.rotation.z = Math.PI / 2; r.position.set(0.1, h - 0.02, 0.05); };
 export const stepstool: Build = (g, w, d, h, c) => { const m = plastic(c, 0.4); g.geo(extrude([[-w / 2, 0], [-w * 0.32, 0], [-w * 0.24, h * 0.7], [w * 0.24, h * 0.7], [w * 0.32, 0], [w / 2, 0], [w * 0.44, h], [-w * 0.44, h]], d, 0.012), m, 0, 0, -d / 2); };
-export const wallshelf: Build = (g, w, d, h, c) => { g.box(0, 0, 0, w, Math.max(0.02, h), d, mat(c, { kind: 'rustic' })); for (const s of [-1, 1]) g.tube([[s * w * 0.36, -0.1, -d / 2], [s * w * 0.36, -0.1, -d * 0.1], [s * w * 0.36, -0.002, d * 0.32]], 0.006, black(), 12); g.rod([-w * 0.36, -0.1, -d * 0.1], [w * 0.36, -0.1, -d * 0.1], 0.006, black()); g.geo(drapeGeo(w * 0.6, 0.012, { l: 0, r: 0, front: 0.52, back: 0.4 }, { seed: 3, folds: 0.012, puff: 0, rumple: 0.006 }), mat('#d9857d', { kind: 'terry', double: true }), 0, -0.09, -d * 0.1); };
+export const wallshelf: Build = (g, w, d, h, c) => { g.box(0, 0, 0, w, Math.max(0.02, h), d, mat(c, { kind: 'rustic' })); for (const s of [-1, 1]) g.tube([[s * w * 0.36, -0.1, -d / 2], [s * w * 0.36, -0.1, -d * 0.1], [s * w * 0.36, -0.002, d * 0.32]], 0.006, black(), 12); g.rod([-w * 0.36, -0.1, -d * 0.1], [w * 0.36, -0.1, -d * 0.1], 0.006, black()); g.geo(drapeGeo(w * 0.6, 0.012, { l: 0, r: 0, front: 0.52, back: 0.4 }, { seed: 3, folds: 0.012, puff: 0, rumple: 0.006 }), mat('#c48c82', { kind: 'terry', double: true }), 0, -0.09, -d * 0.1); };
 /** Rolled yoga mats on black wall pegs. */
 export const yogarack: Build = (g, w, d, h) => { const L = Math.max(w, 0.6), m = black(); ([['#8d5a66', 0.066], ['#c9a9a8', 0.052], ['#a26a78', 0.05]] as const).forEach(([c, r], i) => { const y = h - 0.13 - i * 0.25, z = -d / 2 + 0.03 + r; for (const s of [-1, 1]) { g.box(s * L * 0.24, y - r - 0.012, -d / 2 + 0.004, 0.02, r * 2, 0.008, m); g.box(s * L * 0.24, y - r - 0.012, z - 0.01, 0.018, 0.008, r * 2 + 0.03, m); g.box(s * L * 0.24, y - r - 0.012, z + r + 0.006, 0.018, r * 1.1, 0.008, m); } const p: THREE.Vector2[] = []; for (let k = 0; k <= 90; k++) { const a = (k / 90) * Math.PI * 9, q = 0.012 + (r - 0.012) * (k / 90); p.push(V2(Math.cos(a) * q, Math.sin(a) * q)); } for (let k = 90; k >= 0; k--) { const a = (k / 90) * Math.PI * 9, q = 0.012 + (r - 0.012) * (k / 90) - 0.0045; p.push(V2(Math.cos(a) * q, Math.sin(a) * q)); } const e = new THREE.ExtrudeGeometry(new THREE.Shape(p), { depth: L, bevelEnabled: false }); e.translate(0, 0, -L / 2); e.rotateY(Math.PI / 2); g.geo(boxUV(e), mat(c, { rough: 0.8 }), 0, y, z); const core = g.cyl(0, 0, 0, r * 0.97, r * 0.97, L - 0.004, mat(c, { rough: 0.8 }), 30); core.rotation.z = Math.PI / 2; core.position.set(0, y, z); }); };
 
 // ---------------------------------------------------------------- Christmas
 /** A Nordmann fir: tiered branches of real needles, warm fairy lights, burgundy bows. */
-export const xmastree: Build = (g, w, d, h) => {
-  const trunk = mat('#5b4331', { kind: 'rustic' }), R = w / 2; g.lathe(0, 0, 0, [[0, 0], [0.2, 0], [0.19, 0.06], [0.08, 0.16], [0.04, 0.17]], plastic('#1d2b22', 0.5)); g.rod([0, 0.08, 0], [0, h - 0.02, 0], 0.028, trunk, 0.006);
-  const pos: number[] = [], nor: number[] = [], q = new THREE.Vector3(), t = new THREE.Vector3(), up = new THREE.Vector3(), sd = new THREE.Vector3(), tips: THREE.Vector3[] = [];
-  const twig = (a: THREE.Vector3, b: THREE.Vector3, len: number, dens: number) => { t.copy(b).sub(a); const L = t.length(); t.normalize(); sd.set(0, 1, 0).cross(t).normalize(); up.copy(t).cross(sd); const n = Math.floor(L * dens); for (let i = 0; i < n; i++) { q.copy(a).addScaledVector(t, (i / n) * L); const e = i * 2.4 + a.x * 9, side = Math.cos(e), v = Math.sin(e) * 0.55 + 0.25, l = len * (0.8 + 0.3 * Math.sin(i * 1.7)); const nx = sd.x * side + up.x * v + t.x * 0.75, ny = sd.y * side + up.y * v + t.y * 0.75, nz = sd.z * side + up.z * v + t.z * 0.75, W = 0.0031; const wx = up.x * W + sd.x * W, wy = up.y * W + sd.y * W + 0.0004, wz = up.z * W + sd.z * W; pos.push(q.x - wx, q.y - wy, q.z - wz, q.x + wx, q.y + wy, q.z + wz, q.x + nx * l, q.y + ny * l, q.z + nz * l); const Y = 0.75; for (let k = 0; k < 3; k++) nor.push(q.x * 0.6, Y, q.z * 0.6); } };
-  const tiers = Math.round(h / 0.088); for (let i = 0; i < tiers; i++) { const f = i / tiers, y = 0.26 + f * (h - 0.42), r = R * (1 - f) ** 0.82 * (0.9 + 0.14 * noise(i * 2, 1, 1)) + 0.04, n = Math.max(4, Math.round(11 - f * 6)); for (let k = 0; k < n; k++) { const a = (k / n) * 6.283 + i * 1.1 + noise(i, k, 3) * 0.3, rr = r * (0.88 + 0.2 * noise(k * 3, i, 7)), A = new THREE.Vector3(0, y, 0), B = new THREE.Vector3(Math.cos(a) * rr, y + rr * 0.1 + 0.03, Math.sin(a) * rr * (d / w)); g.rod(A.toArray(), B.toArray(), 0.006, trunk, 0.002, 5); twig(A.clone().lerp(B, 0.12), B, 0.032, 165); tips.push(B); const m = Math.max(1, Math.floor(rr / 0.085)); for (let j = 1; j <= m; j++) { const P = A.clone().lerp(B, 0.24 + (0.7 * j) / (m + 0.4)), l = (rr * 0.46 * (1.2 - j / (m + 1))) + 0.035; for (const s of [-1, 1]) { const Q = P.clone().add(new THREE.Vector3(Math.cos(a + s * 0.75) * l, 0.012, Math.sin(a + s * 0.75) * l)); twig(P, Q, 0.029, 140); if (j === m) tips.push(Q); } } } } twig(new THREE.Vector3(0, h - 0.32, 0), new THREE.Vector3(0, h - 0.02, 0), 0.026, 300);
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor.map((v) => v), 3)); const uv = new Float32Array((pos.length / 3) * 2); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.normalizeNormals(); g.geo(geo, mat('#2f5630', { rough: 0.55, double: true }));
-  const lit = glowMat('#ffc56b', 7), wire = plastic('#1c3a24'); const L: number[][] = []; for (let i = 0; i < 110; i++) { const f = i / 110, y = 0.3 + f * (h - 0.55), r = R * (1 - (y - 0.26) / (h - 0.42)) ** 0.82 * 0.78 + 0.02, a = i * 0.61; const x = Math.cos(a) * r, z = Math.sin(a) * r * (d / w); g.geo(new THREE.SphereGeometry(0.0055, 5, 4), lit, x, y, z).castShadow = false; L.push([x, y - 0.006, z]); } g.tube(L, 0.0012, wire, 330, false, 3);
-  const red = mat('#6d1424', { kind: 'velvet' }), gold = mat('#c79a45', { kind: 'chrome', rough: 0.25 }), wood = mat('#c99d6b', { kind: 'wood' }); tips.filter((_, i) => i % 13 === 4).forEach((p, i) => { const s = g.sub(p.x * 0.95, p.y - 0.01, p.z * 0.95, i * 1.3); if (i % 3 === 0) { for (const k of [-1, 1]) { s.pillow(k * 0.035, -0.02, 0, 0.06, 0.045, 0.022, red, [0, 0, k * 0.2]); s.box(k * 0.014, -0.11, 0, 0.016, 0.1, 0.002, red).rotation.z = k * 0.12; } s.sphere(0, -0.01, 0.005, 0.011, 0.011, 0.011, red); } else if (i % 3 === 1) { s.sphere(0, -0.06, 0, 0.022, 0.022, 0.022, gold); s.rod([0, -0.018, 0], [0, 0, 0], 0.001, gold); } else { s.box(0, -0.06, 0, 0.035, 0.05, 0.005, wood); s.rod([0, -0.012, 0], [0, 0, 0], 0.001, red); } });
-  g.lathe(0, h - 0.06, 0, [[0, 0], [0.03, 0], [0.02, 0.05], [0.006, 0.065]], cloth('#f1ece2')); g.sphere(0, h, 0, 0.016, 0.016, 0.016, black());
-};
+export const xmastree: Build = (g, w, d, h) => tree(g, w, d, h);
+export const dressingset: Build = (g, w, d) => dressing(g, w, d, (b, x, y, z, r) => { const m = b.geo(new THREE.CircleGeometry(r, 48), mat('#cfd6d8', { kind: 'chrome', rough: 0.03 }), x, y, z); m.scale.y = 1.3; });
+export const linencupboard: Build = (g, w, d, h) => linen(g, w, d, h);
+export const ironingboard: Build = (g, w, d, h) => { const b = g.sub(0, 0, 0, 0, -0.1), s = new THREE.Shape(); s.moveTo(-w / 2, 0.02); s.lineTo(-w / 2, h * 0.62); s.bezierCurveTo(-w / 2, h * 0.85, -w * 0.12, h, 0, h); s.bezierCurveTo(w * 0.12, h, w / 2, h * 0.85, w / 2, h * 0.62); s.lineTo(w / 2, 0.02); b.geo(boxUV(new THREE.ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 3 })), cloth('#5b7389'), 0, 0, d / 2 - 0.05); for (const q of [-1, 1]) b.rod([q * w * 0.3, 0, d / 2 - 0.08], [-q * w * 0.25, h * 0.8, d / 2 - 0.075], 0.011, plastic('#e6e6e2')); };
 
 // ---------------------------------------------------------------- garden
 export const shed: Build = (g, w, d, h) => {
@@ -743,8 +735,7 @@ export const firepit: Build = (g, w, d, h) => {
 export const raisedbed: Build = (g, w, d, h) => {
   const t = 0.045, n = Math.max(2, Math.round(h / 0.17)), W = mat('#8d6a47', { kind: 'rustic' }), bh = h / n; for (let k = 0; k < n; k++) for (const s of [-1, 1]) { g.box(0, k * bh, s * (d / 2 - t / 2), w, bh - 0.004, t, W); g.box(s * (w / 2 - t / 2), k * bh, 0, t, bh - 0.004, d - 2 * t, W); } for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.box(sx * (w / 2 - t - 0.03), 0, sz * (d / 2 - t - 0.03), 0.06, h + 0.015, 0.06, W);
   const soil = new THREE.PlaneGeometry(w - 2 * t, d - 2 * t, 26, 20); soil.rotateX(-Math.PI / 2); const p = soil.getAttribute('position'); for (let i = 0; i < p.count; i++) p.setY(i, noise(p.getX(i) * 7, 0, p.getZ(i) * 7) * 0.018 + 0.02); soil.computeVertexNormals(); g.geo(boxUV(soil), mat('#3a2a1e', { kind: 'bark' }), 0, h - 0.06, 0);
-  // rows of salad and herbs
-  const rows = Math.max(2, Math.floor(d / 0.3)), cols = Math.max(2, Math.floor(w / 0.26)); for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const x = -w / 2 + (w / cols) * (c + 0.5) + noise(c, r, 1) * 0.03, z = -d / 2 + (d / rows) * (r + 0.5), k = r % 3; for (let l = 0; l < 9; l++) leaf(g, x, h - 0.05, z, l * 2.4, k === 1 ? 0.17 : 0.11, k === 1 ? 0.014 : 0.035, ['#6f9a3e', '#4d7a35', '#86a94e'][k], -0.5 - (l % 3) * 0.35); }
+  vegetables(g, w - 2 * t, d - 2 * t, h - 0.055);
 };
 export const bench: Build = (g, w, d, h, c) => { const m = mat(c, { kind: 'rustic' }), s = 0.43; for (const x of [-1, 1]) { g.box(x * (w / 2 - 0.04), 0, d / 2 - 0.05, 0.06, 0.62, 0.06, m); const b = g.box(x * (w / 2 - 0.04), 0, -d / 2 + 0.07, 0.06, h, 0.05, m); b.rotation.x = -0.09; g.box(x * (w / 2 - 0.04), 0.6, 0, 0.075, 0.03, d - 0.02, m); g.box(x * (w / 2 - 0.04), s - 0.08, 0, 0.04, 0.07, d - 0.12, m); } for (let i = 0; i < 6; i++) g.box(0, s, -d / 2 + 0.12 + i * ((d - 0.16) / 6), w - 0.03, 0.022, (d - 0.16) / 6 - 0.012, m); const n = Math.round(w / 0.1); for (let i = 0; i < n; i++) g.box(-w / 2 + 0.1 + (i * (w - 0.2)) / (n - 1), s + 0.06, -d / 2 + 0.035, 0.045, h - s - 0.12, 0.018, m).rotation.x = -0.09; for (const y of [s + 0.03, h - 0.08]) g.box(0, y, -d / 2 + (y > 0.6 ? 0.02 : 0.055), w - 0.08, 0.07, 0.035, m); g.box(0, s - 0.08, d / 2 - 0.05, w - 0.1, 0.07, 0.03, m); };
 export const wheeliebin: Build = (g, w, d, h, c) => { const m = plastic(c, 0.55), t = (k: number) => 0.8 + 0.2 * k, pos: number[] = [], idx: number[] = []; const ring = roundRect(1, 1, 0.09).getPoints(5); for (const y of [0.07, 0.5, h - 0.11]) { const k = t(y / h); for (const q of ring) pos.push(q.x * w * k * 0.92, y, q.y * d * k * 0.86 - 0.02); } const N = ring.length; for (let j = 0; j < 2; j++) for (let i = 0; i < N - 1; i++) { const a = j * N + i, b = a + N; idx.push(a, b, a + 1, a + 1, b, b + 1); } const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals(); g.geo(boxUV(geo), m); g.box(0, 0.07, -0.02, w * 0.72, 0.01, d * 0.66, m); g.soft(0, h - 0.13, -0.02, w * 0.96, 0.05, d * 0.9, m, 0.015); g.plush(0, h - 0.09, 0.0, w * 0.95, 0.085, d * 0.94, plastic(shade(c, 0.04), 0.5), { r: 0.035, puff: 0.012, wrinkle: 0 }); g.rod([-w * 0.36, h - 0.09, -d / 2 - 0.02], [w * 0.36, h - 0.09, -d / 2 - 0.02], 0.014, m); for (const s of [-1, 1]) { g.rod([s * w * 0.33, h - 0.12, -d / 2 + 0.06], [s * w * 0.33, h - 0.09, -d / 2 - 0.02], 0.014, m); const k = g.cyl(0, 0, 0, 0.1, 0.1, 0.045, plastic('#141414', 0.7), 30); k.rotation.z = Math.PI / 2; k.position.set(s * w * 0.4, 0.1, -d / 2 + 0.12); } };

@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import type { Backdrop, Fence, Finishes, GroundKind, HouseDef, Opening, Pt, Rect, Wall } from '../types';
-import { Builder, mouldGeo } from '../data/builder';
+import { Builder, curtainGeo, mouldGeo } from '../data/builder';
+import { shoeRack, tote } from '../data/detail';
 import { buildItemGroup } from '../data/catalogue';
 import { coat } from '../data/models';
 import { boxUV, glassMat, mat, worldUV, type Surface } from './materials';
@@ -35,6 +36,10 @@ export interface Door {
   openPos: THREE.Vector3;
   centre: THREE.Vector3; // middle of the doorway, at floor level
   t: number; // 0 closed … 1 open
+  /** Length of the leaf, and the way it points from its hinge (along local z). */
+  len: number;
+  dir: number;
+  cupboard: boolean;
 }
 
 /** Things kept only for tapping, walking on and bumping into sit on this layer; what you see is merged for speed. */
@@ -164,6 +169,7 @@ export function buildHouse(def: HouseDef): HouseScene {
       const kind: Surface = r.finish === 'carpet' ? 'carpet' : r.finish === 'lvt' || r.finish === 'wood' ? 'lvt' : r.finish === 'tile' ? 'tiles' : 'plain';
       const m = boxAt(x, lv.y - 0.02, z, x + w, lv.y, z + d, mat(F.floors[r.finish] ?? '#dddddd', { kind }));
       m.castShadow = false;
+      if (r.turn) { const uv = m.geometry.getAttribute('uv'); for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), uv.getX(i)); }
       m.userData.walkable = true;
       m.userData.room = r.name;
       levels[r.level].add(m);
@@ -261,6 +267,30 @@ export function buildHouse(def: HouseDef): HouseScene {
     });
   }
 
+  // The open side of the flight, seen from the hall, is panelled in white.
+  for (const b of def.balustrades) if (b.level === 0) {
+    const [x, za] = b.a, zb = b.b[1], sh = new THREE.Shape([[za, 0], [zb, 0], [zb, b.yb + 0.1], [za, b.ya + 0.02]].map(([z, y]) => new THREE.Vector2(z, y)));
+    const m = shadowed(new THREE.Mesh(boxUV(new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: false })), trimM));
+    m.rotation.y = -Math.PI / 2; m.position.set(x + 0.012, 0, 0); levels[0].add(m);
+  }
+
+  // ---------- under the stairs: a smooth plastered slope over the cupboard ----------
+  for (const s of def.soffits ?? []) {
+    const y0 = def.levels[s.level].y, pos: number[] = [], P = s.line, T = 0.012;
+    const quad = (a: number[], b: number[], c: number[], d: number[]) => pos.push(...a, ...c, ...b, ...a, ...d, ...c);
+    for (let i = 0; i < P.length - 1; i++) {
+      const [za, ya] = P[i], [zb, yb] = P[i + 1], q = (x: number, z: number, y: number) => [x, y0 + y, z];
+      quad(q(s.x[0], za, ya), q(s.x[0], zb, yb), q(s.x[1], zb, yb), q(s.x[1], za, ya));
+      quad(q(s.x[0], za, ya + T), q(s.x[1], za, ya + T), q(s.x[1], zb, yb + T), q(s.x[0], zb, yb + T));
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+    levels[s.level].add(shadowed(new THREE.Mesh(boxUV(g), innerM)));
+    // the plastered side of the stair, just behind the head of the cupboard door
+    const top = def.levels[s.level].storey - 0.25, side = new THREE.Shape([...P.map(([z, y]) => new THREE.Vector2(z, y)), new THREE.Vector2(P.at(-1)![0], top), new THREE.Vector2(P[0][0], top)]);
+    const pm = shadowed(new THREE.Mesh(boxUV(new THREE.ExtrudeGeometry(side, { depth: 0.02, bevelEnabled: false })), innerM));
+    pm.rotation.y = -Math.PI / 2; pm.position.set(s.x[0] + 0.015, y0, 0); levels[s.level].add(pm);
+  }
+
   // ---------- bannisters ----------
   {
     const railH = 0.9, paint = mat('#f6f4ef', { kind: 'paint', rough: 0.32 });
@@ -314,10 +344,10 @@ export function buildHouse(def: HouseDef): HouseScene {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
     levels[0].add(shadowed(new THREE.Mesh(boxUV(g), mat(F.windowOut, { kind: 'paint', rough: 0.4, double: true }))));
   }
-  B0.box(4.12, 0.5, zf - 0.07, 0.46, 0.62, 0.14, mat('#e9e9e4', { kind: 'plastic' }), 0.01); B0.box(4.12, 0.515, zf - 0.143, 0.42, 0.58, 0.008, mat('#efefea', { kind: 'plastic' })); B0.rod([4.02, -0.1, zf - 0.05], [4.02, 0.5, zf - 0.05], 0.022, mat('#e4e4df', { kind: 'plastic' }));
-  B0.box(0.42, -0.1, zf - 0.13, 0.5, 0.46, 0.26, mat('#5b3426', { kind: 'plastic' }), 0.05); B0.cyl(2.02, 1.6, zf - 0.05, 0.032, 0.032, 0.19, mat('#c9cccd', { kind: 'chrome', rough: 0.25 }));
-  for (const [x, y] of [[1.72, 2.32], [0.52, 2.0]]) { const v = B0.cyl(0, 0, 0, 0.065, 0.065, 0.05, blk); v.rotation.x = Math.PI / 2; v.position.set(x, y, zf - 0.02); }
-  B0.box(2.8, -0.07, zf - 0.03, 1.02, 0.05, 0.2, mat('#7c8588', { kind: 'metal' }));
+  B0.box(3.68, 0.42, zf - 0.07, 0.5, 0.72, 0.14, mat('#e9e9e4', { kind: 'plastic' }), 0.01); B0.box(3.68, 0.435, zf - 0.143, 0.46, 0.68, 0.008, mat('#efefea', { kind: 'plastic' })); B0.rod([3.72, -0.1, zf - 0.05], [3.72, 0.42, zf - 0.05], 0.03, mat('#e4e4df', { kind: 'plastic' }));
+  B0.box(0.4, -0.1, zf - 0.13, 0.5, 0.46, 0.26, mat('#5b3426', { kind: 'plastic' }), 0.05); B0.box(1.72, -0.1, zf - 0.03, 0.075, 0.52, 0.05, mat('#a9adb0', { kind: 'plastic' }), 0.008); B0.box(1.5, 0.18, zf - 0.02, 0.2, 0.22, 0.035, mat('#5b2f26', { kind: 'plastic' }), 0.06); B0.cyl(1.72, 1.6, zf - 0.05, 0.032, 0.032, 0.19, mat('#c9cccd', { kind: 'chrome', rough: 0.25 }));
+  for (const [x, y] of [[0.9, 2.3], [0.24, 1.98]]) { const v = B0.cyl(0, 0, 0, 0.065, 0.065, 0.05, blk); v.rotation.x = Math.PI / 2; v.position.set(x, y, zf - 0.02); }
+  B0.box(2.44, -0.07, zf - 0.03, 1.04, 0.05, 0.2, mat('#7c8588', { kind: 'metal' }));
   for (const x of [outer[0] + 0.12, outer[0] + outer[2] - 0.12]) for (const z of [outer[1] - 0.055, outer[1] + outer[3] + 0.055]) {
     const RB = new Builder(roof, 'plastic'); // shown with the roof, so they don't stick up out of a cut-away floor
     RB.rod([x, -0.1, z], [x, def.roof.plateY - 0.1, z], 0.034, blk, 0.034, 16);
@@ -328,6 +358,7 @@ export function buildHouse(def: HouseDef): HouseScene {
   // ---------- fixtures and fittings ----------
   // blinds, curtains and shades let light through, so they're kept apart for the light baker
   const sheer = def.levels.map((_, i) => { const g = new THREE.Group(); g.userData.fittingLevel = i; fittings.add(g); return g; });
+  const shining = def.levels.map((_, i) => { const g = new THREE.Group(); g.userData.fittingLevel = i; fittings.add(g); return g; });
   const fit = def.levels.map((_, i) => { const g = new THREE.Group(); g.userData.fittingLevel = i; fittings.add(g); return g; });
   for (const f of def.fittings) {
     const g = f.type === 'tiles' ? tiled(f.w ?? 1, f.h ?? 2.4, f.d ?? 0.008) : buildItemGroup(f.type, f.w ?? 0, f.d ?? 0, f.h ?? 0, f.color ?? '', true);
@@ -337,7 +368,7 @@ export function buildHouse(def: HouseDef): HouseScene {
     if (f.type === 'pendant') lamps.push({ x: f.x, y: y + 0.13, z: f.z, kind: 'pendant' });
     if (f.type === 'ceilinglight') lamps.push({ x: f.x, y: y - 0.02, z: f.z, kind: 'flush' });
     if (f.type === 'tiles') g.updateMatrixWorld(true), g.traverse((o) => (o as THREE.Mesh).isMesh && worldUV(o as THREE.Mesh));
-    (['curtains', 'romanblind', 'venetian', 'pendant', 'ceilinglight'].includes(f.type) ? sheer : fit)[f.level].add(g);
+    (['pendant', 'ceilinglight'].includes(f.type) ? shining : ['curtains', 'romanblind', 'venetian'].includes(f.type) ? sheer : fit)[f.level].add(g);
     // a plain box to bump into
     const tall = f.elev ?? g.userData.elev ?? 0;
     if (tall < 1.2 && !['tiles', 'socket', 'splashback', 'curtains', 'romanblind', 'venetian'].includes(f.type)) {
@@ -399,7 +430,7 @@ export function buildHouse(def: HouseDef): HouseScene {
     d.leaf.add(...m);
   }
   const logic = new Set([...walkables, ...obstacles]);
-  for (const g of [...levels, roof, garden, neighbours, ...fit, ...sheer]) {
+  for (const g of [...levels, roof, garden, neighbours, ...fit, ...sheer, ...shining]) {
     const merged = mergeMeshes(g, (m) => moving.has(m) || !!m.userData.proxy || isIn(m, doors));
     const drop: THREE.Object3D[] = [];
     g.traverse((o) => {
@@ -408,7 +439,7 @@ export function buildHouse(def: HouseDef): HouseScene {
       if (logic.has(m)) m.layers.set(LOGIC); else drop.push(m);
     });
     drop.forEach((o) => { o.removeFromParent(); (o as THREE.Mesh).geometry.dispose(); });
-    for (const m of merged) { m.raycast = () => {}; m.userData.merged = true; m.userData.sheer = sheer.includes(g); g.add(m); }
+    for (const m of merged) { m.raycast = () => {}; m.userData.merged = true; m.userData.sheer = sheer.includes(g) || shining.includes(g); if (shining.includes(g)) m.castShadow = false; g.add(m); }
   }
 
   const groundY = (x: number, z: number, level: number) => {
@@ -567,7 +598,7 @@ function addOpening(
     const P = new Builder(leaf, 'paint');
     const closedRot = Math.atan2(dx, dz);
     // which way local +x points when shut: towards the room it opens into?
-    const roomX = Math.cos(closedRot) * (-Math.sin(ang) * side) - Math.sin(closedRot) * (Math.cos(ang) * side) > 0 ? 1 : -1;
+    let roomX = Math.cos(closedRot) * (-Math.sin(ang) * side) - Math.sin(closedRot) * (Math.cos(ang) * side) > 0 ? 1 : -1;
     const Z = (t: number) => sign * t;
     const hz = Z(L - 0.055);
     const lever = (x: number, m: THREE.Material = chrome) => { const s = Math.sign(x); const r = P.cyl(0, 0, 0, 0.025, 0.026, 0.009, m, 28); r.rotation.z = Math.PI / 2; r.position.set(x + s * 0.004, 1.0, hz); P.tube([[x + s * 0.006, 1.0, hz], [x + s * 0.042, 1.0, hz], [x + s * 0.05, 1.0, hz - sign * 0.02], [x + s * 0.047, 0.997, hz - sign * 0.07], [x + s * 0.043, 1.006, hz - sign * 0.115]], 0.0078, m, 26, false, 10); };
@@ -589,31 +620,41 @@ function addOpening(
       const blackM = mat(F.frontDoor, { kind: 'rustic', rough: 0.3 }), whiteM = mat('#f1f0ec', { kind: 'paint', rough: 0.35 }), gz = L * 0.735, gw = 0.13, g0 = 0.2, g1 = H - 0.17;
       const slab = (x: number, m: THREE.Material) => { P.box(x, 0.01, Z((gz - gw / 2) / 2), 0.022, H - 0.01, gz - gw / 2, m, 0.002); P.box(x, 0.01, Z((gz + gw / 2 + L) / 2), 0.022, H - 0.01, L - gz - gw / 2, m, 0.002); P.box(x, 0.01, Z(gz), 0.022, g0 - 0.01, gw, m, 0.002); P.box(x, g1, Z(gz), 0.022, H - g1, gw, m, 0.002); for (const q of [-1, 1]) P.box(x + Math.sign(x) * 0.012, g0 - 0.02, Z(gz + q * (gw / 2 + 0.012)), 0.012, g1 - g0 + 0.04, 0.026, m, 0.004); for (const yy of [g0 - 0.026, g1]) P.box(x + Math.sign(x) * 0.012, yy, Z(gz), 0.012, 0.026, gw + 0.05, m, 0.004); };
       slab(roomX * 0.0115, whiteM); slab(-roomX * 0.0115, blackM);
-      P.box(0, g0, Z(gz), 0.014, g1 - g0, gw, mat('#d9c9a4', { rough: 0.35, opacity: 0.93 }));
-      for (const s of [-1, 1]) { P.box(s * 0.026, 0.92, hz + sign * 0.012, 0.008, 0.24, 0.032, chrome); P.tube([[s * 0.03, 1.05, hz + sign * 0.012], [s * 0.07, 1.05, hz + sign * 0.012], [s * 0.074, 1.05, hz - sign * 0.09]], 0.009, chrome, 20); P.box(s * 0.026, 0.72, Z(L * 0.33), 0.012, 0.07, 0.29, chrome, 0.004); }
+      P.box(0, g0, Z(gz), 0.014, g1 - g0, gw, mat('#aab4b4', { rough: 0.4, opacity: 0.62 }));
+      for (const s of [-1, 1]) { P.box(s * 0.026, 0.92, hz + sign * 0.012, 0.008, 0.24, 0.032, chrome); P.tube([[s * 0.03, 1.05, hz + sign * 0.012], [s * 0.07, 1.05, hz + sign * 0.012], [s * 0.074, 1.05, hz - sign * 0.09]], 0.009, chrome, 20); P.box(s * 0.026, 0.72, Z(L * 0.33), 0.012, 0.07, 0.29, s === roomX ? whiteM : chrome, 0.004); }
     }
     const openPos = at(hinge + sign * 0.02, 0, side * (w.t / 2)), closedPos = at(hinge + sign * 0.002, 0, w.external ? zc : side * (w.t / 2 - 0.022));
     const openRot = sign * side > 0 ? -ang : Math.PI - ang;
     // Things hung on the room side of the door
     if (o.decor) {
+      // Coats hang on the side the door opens towards; everything else is on the other face.
+      if (o.decor !== 'coats') roomX = -roomX as 1 | -1;
       const x = roomX * 0.02;
-      if (o.decor === 'shoes') shoeRack(P, x, roomX, Z(L / 2), L, H);
+      const hung = (z: number) => { const h = new THREE.Group(); h.position.set(x, 0, Z(L * z)); h.rotation.y = roomX * Math.PI / 2; leaf.add(h); return new Builder(h, 'fabric'); };
+      if (o.decor === 'shoes') shoeRack(hung(0.5), L - 0.12, H);
+      else if (o.decor === 'towels') {
+        for (const [z, y, tw, c] of [[0.36, 0.62, 0.4, '#efeeea'], [0.62, 0.8, 0.3, '#e6e4de']] as const) {
+          const h = new THREE.Group(); h.position.set(x + roomX * 0.012, y, Z(L * z)); h.rotation.y = roomX * Math.PI / 2; leaf.add(h);
+          P.box(x + roomX * 0.008, 1.72, Z(L * z), 0.016, 0.05, 0.025, chrome, 0.004);
+          const m = new THREE.Mesh(curtainGeo(tw, 1.76 - y, 4, 0.045, z * 9), mat(c, { kind: 'terry', double: true })); m.position.set(0, 1.76 - y, 0.03); h.add(shadowed(m));
+        }
+      }
       else if (o.decor === 'bag') {
-        P.tube([[x, 1.62, Z(L * 0.42)], [x + roomX * 0.03, 1.61, Z(L * 0.42)], [x + roomX * 0.035, 1.65, Z(L * 0.42)]], 0.006, chrome, 10);
-        const h = new Builder(leaf, 'fabric'), m = mat('#5c6a58', { kind: 'fabric' }); for (const k of [-1, 1]) h.tube([[x + roomX * 0.03, 1.63, Z(L * 0.42)], [x + roomX * 0.03, 1.45, Z(L * 0.42 + k * 0.05)], [x + roomX * 0.03, 1.3, Z(L * 0.42 + k * 0.11)]], 0.008, m, 14); h.pillow(x + roomX * 0.05, 0.9, Z(L * 0.42), 0.5, 0.42, 0.1, m, [0, Math.PI / 2, 0]);
+        tote(hung(0.45));
       } else {
-        const robes: [string, 'terry' | 'fabric', number][] = o.decor === 'coats' ? [['#17181b', 'fabric', 1.05], ['#7f94b8', 'fabric', 0.9]] : [['#ecebe6', 'terry', 1.25], ['#5d6884', 'terry', 1.2], ['#b9b48f', 'fabric', 0.8]];
+        const robes: [string, 'terry' | 'fabric', number][] = o.decor === 'coats' ? [['#17181b', 'fabric', 1.05], ['#7f94b8', 'fabric', 0.9]] : [['#ecebe6', 'terry', 1.25], ['#4d5468', 'terry', 1.2], ['#a99c93', 'fabric', 0.8]];
         P.box(x + roomX * 0.004, 1.78, Z(L * 0.5), 0.008, 0.035, L * 0.62, chrome);
         robes.forEach(([c, k, len], j) => { const h = new THREE.Group(); h.position.set(x + roomX * 0.055, 1.78, Z(L * (0.5 + (j - (robes.length - 1) / 2) * 0.25))); h.rotation.y = roomX * Math.PI / 2; leaf.add(h); coat(new Builder(h), 0, 0, 0, 0.14, len, mat(c, { kind: k }), j + 3); });
       }
     }
     // A door with things hung on it can't swing flat to the wall.
     let swung = openRot;
-    if (o.decor) { let diff = openRot - closedRot; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); swung = closedRot + diff * (o.decor === 'shoes' ? 0.84 : o.decor === 'bag' ? 0.92 : 0.78); }
+    if (o.decor === 'coats') { let diff = openRot - closedRot; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); swung = closedRot + diff * 0.8; }
     leaf.position.copy(openPos);
     leaf.rotation.y = swung;
     g.add(leaf);
-    doors.push({ leaf, closedRot, openRot: swung, closedPos, openPos, centre: at(mid, 0, 0), t: 1 });
+    doors.push({ leaf, closedRot, openRot: swung, closedPos, openPos, centre: at(mid, 0, 0), t: o.cupboard ? 0 : 1, len: L, dir: sign, cupboard: !!o.cupboard });
+    if (o.cupboard) { leaf.position.copy(closedPos); leaf.rotation.y = closedRot; }
   }
   // Linings and moulded architraves round internal doors.
   if (!w.external) {
@@ -628,30 +669,6 @@ function addOpening(
     }
   }
 }
-/** Wire rack over the back of the cloakroom door, full of trainers. */
-function shoeRack(P: Builder, x: number, s: number, zc: number, L: number, H: number) {
-  const wire = mat('#f0f0ee', { kind: 'metal', rough: 0.35, metal: 0.1 }), W = L - 0.14;
-  for (const k of [-1, 1]) { P.rod([x + s * 0.012, 0.14, zc + (k * W) / 2], [x + s * 0.012, H - 0.1, zc + (k * W) / 2], 0.004, wire); P.box(x - s * 0.02, H - 0.012, zc + k * W * 0.3, 0.07, 0.014, 0.025, wire); }
-  const cols = [['#17181a', '#efeeea'], ['#e9e4d8', '#c9b48f'], ['#2d3138', '#f2f2f0'], ['#8b6f52', '#3a2a1e'], ['#1b1b1d', '#d9a06a'], ['#cfcac0', '#5b5f66'], ['#3f4a5c', '#eceae4'], ['#101113', '#101113']];
-  const rows = 6; let n = 0;
-  for (let r = 0; r < rows; r++) {
-    const y = 0.2 + r * ((H - 0.4) / (rows - 1)) * 0.94;
-    P.rod([x + s * 0.012, y, zc - W / 2], [x + s * 0.012, y, zc + W / 2], 0.003, wire);
-    for (let i = 0; i < 3; i++) for (const q of [-1, 1]) {
-      const z = zc + (i - 1) * (W / 3) + q * 0.043;
-      P.tube([[x + s * 0.012, y, z - 0.03], [x + s * 0.07, y + 0.05, z - 0.03], [x + s * 0.085, y + 0.17, z], [x + s * 0.07, y + 0.05, z + 0.03], [x + s * 0.012, y, z + 0.03]], 0.0024, wire, 18, false, 5);
-      if ((n + i) % 7 === 6) continue;
-      const [a, b] = cols[(n + i + r) % cols.length], sh = P.sub(x + s * 0.085, y - 0.02, z, s > 0 ? 0 : Math.PI, 0, 0.12 * -1);
-      // sole towards you, toe up
-      const sole = new THREE.Shape(); sole.moveTo(-0.032, 0); sole.bezierCurveTo(-0.036, 0.1, -0.026, 0.13, -0.038, 0.2); sole.bezierCurveTo(-0.042, 0.27, 0.036, 0.285, 0.04, 0.21); sole.bezierCurveTo(0.04, 0.14, 0.03, 0.1, 0.032, 0.02); sole.bezierCurveTo(0.03, -0.018, -0.03, -0.018, -0.032, 0);
-      const e = new THREE.ExtrudeGeometry(sole, { depth: 0.016, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.005, bevelSegments: 2, curveSegments: 10 }); e.rotateY(Math.PI / 2);
-      sh.geo(boxUV(e), mat(b, { rough: 0.7 }), 0.012, 0, 0); for (let t = 0; t < 7; t++) sh.box(0.036, 0.015 + t * 0.034, 0, 0.005, 0.017, 0.05, mat(a === '#17181a' || t % 2 ? '#1c1c1e' : b, { rough: 0.8 }));
-      const up = sh.geo(new RoundedBoxGeometry(0.07, 0.25, 0.066, 4, 0.03), mat(a, { kind: 'fabric' }), -0.022, 0.13, 0); up.geometry.deleteAttribute('uv'); boxUV(up.geometry);
-    }
-    n += 3;
-  }
-}
-
 function buildFence(f: Fence, obstacles: THREE.Object3D[]): THREE.Group {
   const g = new THREE.Group(), len = Math.hypot(f.b[0] - f.a[0], f.b[1] - f.a[1]), ang = Math.atan2(f.b[1] - f.a[1], f.b[0] - f.a[0]);
   g.position.set(f.a[0], -0.1, f.a[1]);

@@ -114,6 +114,14 @@ export class Walker {
     this.glide = { from: this.pos.clone(), to, t: 0, dur: THREE.MathUtils.clamp(d / 2.5, 0.25, 1.6) };
   }
 
+  /** Moved aside by a door, unless there's something behind you. */
+  shove(dx: number, dz: number) {
+    const d = new THREE.Vector3(dx, 0, dz), l = d.length();
+    if (this.blocked(d.normalize(), l + RADIUS * 0.6) !== null) return;
+    this.pos.x += dx; this.pos.z += dz;
+    this.moved = true;
+  }
+
   /** Advance one frame; returns true if the camera moved. */
   update(dt: number): boolean {
     let moved = this.moved;

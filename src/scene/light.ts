@@ -6,7 +6,9 @@ import * as THREE from 'three';
 // off softly from the windows, corners go dark and furniture is lit by the room it stands in,
 // wherever it is moved to.
 
-export interface LightGrid { a: THREE.Data3DTexture; b: THREE.Data3DTexture; dim: [number, number, number]; data: Float32Array }
+export interface LightGrid { a: THREE.Data3DTexture; b: THREE.Data3DTexture; dim: [number, number, number]; data: Float32Array; /** The same without the light straight from the ceiling lamps. */ bounced?: LightGrid }
+/** How many lamps can be lit for real at once. */
+export const LAMPS = 7;
 export const GRID_MIN = new THREE.Vector3(-0.3, -0.1, -0.3);
 export const GRID_STEP = 0.125;
 
@@ -22,8 +24,11 @@ const U = {
   giRef: { value: 1 },
   /** Brightness of reflections on things outdoors (while indoors, the reflections come from an indoor picture). */
   giOut: { value: 1 },
+  /** For each live lamp: the part of the house it reaches (x0, z0, x1, z1) and (y0, y1, 1 for a drum shade). */
+  giLampA: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) },
+  giLampB: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) },
   giLo: { value: new THREE.Vector3(-0.2, -0.05, -0.285) },
-  giHi: { value: new THREE.Vector3(4.93, 5.12, 7.685) },
+  giHi: { value: new THREE.Vector3(4.18, 5.12, 8.135) },
 };
 export const light = U;
 
@@ -36,7 +41,7 @@ vec3 giLight(vec3 p, vec3 n, out vec3 amb) {
   vec3 uv = ((p - GI_MIN) / ${GRID_STEP.toFixed(3)} + .5) / giSize;
   amb = texture(giA, uv).rgb;
   float l = max(dot(amb, vec3(.2126,.7152,.0722)), 1e-4);
-  amb *= giGain.x * pow(l, giGain.y - 1.);
+  amb = mix(vec3(l), amb, .62) * giGain.x * pow(l, giGain.y - 1.); // an eye mostly discounts the tint of bounced light
   vec3 d = texture(giB, uv).xyz * 4. - 2.;
   float c = dot(d, n);
   #ifdef DOUBLE_SIDED
@@ -45,7 +50,68 @@ vec3 giLight(vec3 p, vec3 n, out vec3 amb) {
   float k = 1. + c;
   return amb * max(k, .12);
 }
+#if NUM_POINT_LIGHTS > 0
+uniform vec4 giLampA[NUM_POINT_LIGHTS]; uniform vec4 giLampB[NUM_POINT_LIGHTS];
+/** Shapes a live lamp: nothing outside the rooms it reaches; a drum shade throws bright cones up and down. */
+void giLamp(vec4 a, vec4 b, vec3 p, inout IncidentLight l) {
+  l.visible = l.visible && p.x > a.x && p.z > a.y && p.x < a.z && p.z < a.w && p.y > b.x && p.y < b.y;
+  if (!l.visible) { l.color = vec3(0.); return; }
+  float up = abs((vec4(l.direction, 0.) * viewMatrix).y);
+  if (b.z > .5) l.color *= .5 + 1.15 * smoothstep(.62, .92, up);
+}
+#endif
 ` + THREE.ShaderChunk.lights_physical_pars_fragment;
+
+// Tone curve like a phone camera's: open shadows, true mid-tones, highlights that roll off softly and lose
+// a little colour, as they do on film.
+export const TONE = /* glsl */ `
+vec3 CustomToneMapping( vec3 color ) {
+  color = max(color * toneMappingExposure, vec3(0.));
+  float l = max(dot(color, vec3(.2126, .7152, .0722)), 1e-5), w = 5.;
+  float m = l * (1. + l / (w * w)) / (1. + l);
+  vec3 each = color * (1. + color / (w * w)) / (1. + color);
+  vec3 c = mix(color * (m / l), each, .5);
+  c = mix(c, smoothstep(vec3(-.02), vec3(.98), c), .55); // a touch of contrast
+  return clamp(c, 0., 1.);
+}`;
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', TONE);
+{
+  const C = THREE.ShaderChunk, from = C.lights_fragment_begin, info = 'getPointLightInfo( pointLight, geometryPosition, directLight );';
+  const k = from.indexOf(info), re = 'RE_Direct( directLight', j = from.indexOf(re, k);
+  C.lights_fragment_begin = 'vec3 giWp = ( vec4( - vViewPosition, 0. ) * viewMatrix ).xyz + cameraPosition;\n' + from.slice(0, k) + info + '\ngiLamp( giLampA[ i ], giLampB[ i ], giWp, directLight );\n' + from.slice(k + info.length, j) + 'if ( directLight.visible ) ' + from.slice(j);
+  // Lamp shadows that are crisp where things touch and soften with distance, as from a real lampshade.
+  // (shadowRadius carries the size of the lamp in metres.)
+  const sp = C.shadowmap_pars_fragment, a = sp.indexOf('float getPointShadow('), b = sp.lastIndexOf('#endif');
+  if (a > 0) C.shadowmap_pars_fragment = `#ifndef GI_FIND\n#define GI_FIND 8\n#define GI_TAPS 16\n#endif\n` + sp.slice(0, a) + /* glsl */ `
+  float giNoise() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); }
+  float getPointShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias, float shadowRadius, vec4 shadowCoord, float shadowCameraNear, float shadowCameraFar ) {
+    vec3 L = shadowCoord.xyz; float dist = length(L);
+    if (dist > shadowCameraFar || dist < shadowCameraNear) return 1.;
+    vec2 tx = vec2(1.) / (shadowMapSize * vec2(4., 2.));
+    vec3 d = L / dist, u = normalize(abs(d.y) < .9 ? cross(d, vec3(0., 1., 0.)) : cross(d, vec3(1., 0., 0.))), w = cross(d, u);
+    float range = shadowCameraFar - shadowCameraNear, here = (dist - shadowCameraNear) / range + shadowBias;
+    float phi = giNoise() * 6.2831853, sum = 0., n = 0.;
+    float R = min(shadowRadius * 1.1, .16);
+    for (int i = 0; i < GI_FIND; i ++) {
+      float r = R * sqrt((float(i) + .5) / float(GI_FIND)), a = float(i) * 2.3999632 + phi;
+      float z = unpackRGBAToDepth(texture2D(shadowMap, cubeToUV(d + (u * cos(a) + w * sin(a)) * r, tx.y)));
+      if (z < here) { sum += z; n += 1.; }
+    }
+    if (n < .5) return 1.;
+    float zb = sum / n * range + shadowCameraNear;
+    float pen = clamp(shadowRadius * (dist - zb) / (zb * dist), 1.2 / shadowMapSize.x, .16), lit = 0.;
+    for (int i = 0; i < GI_TAPS; i ++) {
+      float r = pen * sqrt((float(i) + .5) / float(GI_TAPS)), a = float(i) * 2.3999632 + phi;
+      lit += texture2DCompare(shadowMap, cubeToUV(d + (u * cos(a) + w * sin(a)) * r, tx.y), here);
+    }
+    return mix(1., lit / float(GI_TAPS), shadowIntensity);
+  }
+` + sp.slice(b);
+}
+/** Fewer samples on phones. Call before anything is drawn. */
+export function shadowSamples(phone: boolean) {
+  THREE.ShaderChunk.shadowmap_pars_fragment = `#define GI_FIND ${phone ? 5 : 8}\n#define GI_TAPS ${phone ? 8 : 16}\n` + THREE.ShaderChunk.shadowmap_pars_fragment;
+}
 
 THREE.ShaderChunk.lights_fragment_maps = THREE.ShaderChunk.lights_fragment_maps + /* glsl */ `
 #if defined( STANDARD ) && defined( RE_IndirectDiffuse )
@@ -86,14 +152,7 @@ export async function loadGrid(url: string): Promise<LightGrid> {
   const h = new Uint8Array(buf, 0, 2);
   if (h[0] === 0x1f && h[1] === 0x8b) buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const dim = [...new Uint16Array(buf, 0, 3)] as [number, number, number];
-  const n = dim[0] * dim[1] * dim[2];
-  const half = new Uint16Array(buf, 8, n * 3);
-  const dir = new Uint8Array(buf, 8 + n * 6, n * 3);
-  const A = new Uint16Array(n * 4), B = new Uint8Array(n * 4), data = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    for (let k = 0; k < 3; k++) { A[i * 4 + k] = half[i * 3 + k]; B[i * 4 + k] = dir[i * 3 + k]; data[i * 3 + k] = THREE.DataUtils.fromHalfFloat(half[i * 3 + k]); }
-    A[i * 4 + 3] = 0x3c00; B[i * 4 + 3] = 255;
-  }
+  const n = dim[0] * dim[1] * dim[2], two = new Uint16Array(buf, 0, 4)[3];
   const tex = (d: Uint16Array<ArrayBuffer> | Uint8Array<ArrayBuffer>, type: THREE.TextureDataType) => {
     const t = new THREE.Data3DTexture(d, ...dim);
     t.format = THREE.RGBAFormat; t.type = type;
@@ -102,24 +161,38 @@ export async function loadGrid(url: string): Promise<LightGrid> {
     t.needsUpdate = true;
     return t;
   };
-  return { a: tex(A, THREE.HalfFloatType), b: tex(B, THREE.UnsignedByteType), dim, data };
+  const read = (at: number): LightGrid => {
+    const half = new Uint16Array(buf.slice(at, at + n * 6)), dir = new Uint8Array(buf, at + n * 6, n * 3);
+    const A = new Uint16Array(n * 4), B = new Uint8Array(n * 4), data = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      for (let k = 0; k < 3; k++) { A[i * 4 + k] = half[i * 3 + k]; B[i * 4 + k] = dir[i * 3 + k]; data[i * 3 + k] = THREE.DataUtils.fromHalfFloat(half[i * 3 + k]); }
+      A[i * 4 + 3] = 0x3c00; B[i * 4 + 3] = 255;
+    }
+    return { a: tex(A, THREE.HalfFloatType), b: tex(B, THREE.UnsignedByteType), dim, data };
+  };
+  const g = read(8);
+  if (two) g.bounced = read(8 + n * 9);
+  return g;
 }
-let current: LightGrid | null = null;
-export function useGrid(g: LightGrid | null) {
+let current: LightGrid | null = null, shown: LightGrid | null = null;
+/** @param live the ceiling lamps are being drawn as real lights, so the grid only adds the bounced light */
+export function useGrid(g: LightGrid | null, live = false) {
   current = g;
   U.giOn.value = g ? 1 : 0;
   if (!g) return;
+  if (live && g.bounced) g = g.bounced;
+  shown = g;
   U.giA.value = g.a; U.giB.value = g.b;
   U.giSize.value.set(...g.dim);
 }
 /** Average brightness at a point, for the camera's exposure. Null outside the house. */
-export function brightnessAt(p: THREE.Vector3): number | null {
+export function brightnessAt(p: THREE.Vector3, bounced = false): number | null {
   if (!current) return null;
   const { giLo: { value: lo }, giHi: { value: hi } } = U;
   if (p.x < lo.x || p.y < lo.y || p.z < lo.z || p.x > hi.x || p.y > hi.y || p.z > hi.z) return null;
   const [nx, ny, nz] = current.dim;
   const q = (v: number, m: number, n: number) => Math.min(n - 1, Math.max(0, Math.round((v - m) / GRID_STEP)));
   const i = (q(p.z, GRID_MIN.z, nz) * ny + q(p.y, GRID_MIN.y, ny)) * nx + q(p.x, GRID_MIN.x, nx);
-  const d = current.data;
+  const d = (bounced && shown ? shown : current).data;
   return (0.2126 * d[i * 3] + 0.7152 * d[i * 3 + 1] + 0.0722 * d[i * 3 + 2]) ** U.giGain.value.y * U.giGain.value.x;
 }

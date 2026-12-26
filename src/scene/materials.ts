@@ -7,7 +7,7 @@ import { patchMaterial } from './light';
 
 /** What a surface is made of; decides texture, sheen and shininess. */
 export type Surface =
-  | 'plain' | 'wood' | 'rustic' | 'velvet' | 'fabric' | 'terry' | 'paint' | 'gloss' | 'metal' | 'chrome' | 'plastic' | 'ceramic' | 'leather'
+  | 'plain' | 'bedlinen' | 'wood' | 'rustic' | 'velvet' | 'fabric' | 'terry' | 'paint' | 'gloss' | 'metal' | 'chrome' | 'plastic' | 'ceramic' | 'leather'
   | 'lvt' | 'carpet' | 'brick' | 'roof' | 'plaster' | 'tiles' | 'quartz' | 'grass' | 'gravel' | 'paving' | 'bark' | 'tarmac' | 'fence' | 'shed'
   | 'sleeper' | 'stripes' | 'ticking' | 'jute' | 'wicker';
 
@@ -28,8 +28,9 @@ const DEFS: Record<Surface, Def> = {
   wood: { map: 'wood', normal: 'wood_n', tile: [1, 1], bump: 0.5, rough: 0.55 },
   rustic: { map: 'rustic', normal: 'rustic_n', tile: [1.1, 1.1], bump: 0.7, rough: 0.6 },
   velvet: { map: 'velvet', normal: 'velvet_n', tile: [0.7, 0.7], bump: 0.35, rough: 0.78 },
-  fabric: { map: 'linen', normal: 'linen_n', tile: [0.45, 0.45], bump: 0.9, rough: 0.92 },
-  terry: { map: 'terry', normal: 'terry_n', tile: [0.22, 0.22], bump: 0.9, rough: 1 },
+  fabric: { map: 'linen', normal: 'linen_n', tile: [0.45, 0.45], bump: 0.6, rough: 0.92 },
+  bedlinen: { normal: 'crumple_n', tile: [1.15, 1.15], bump: 0.5, rough: 0.92 },
+  terry: { map: 'terry', normal: 'terry_n', tile: [0.22, 0.22], bump: 0.5, rough: 1 },
   paint: { rough: 0.42 },
   gloss: { rough: 0.16 },
   metal: { rough: 0.42, metal: 0.55 },
@@ -37,15 +38,15 @@ const DEFS: Record<Surface, Def> = {
   plastic: { rough: 0.36 },
   ceramic: { rough: 0.08 },
   leather: { map: 'leather', normal: 'leather_n', tile: [0.6, 0.6], bump: 0.8, rough: 0.45 },
-  lvt: { map: 'lvt', normal: 'lvt_n', tile: [2.4, 2.4], bump: 0.55, rough: 0.4, own: [0.15, 0.108, 0.077] },
-  carpet: { map: 'carpet', normal: 'carpet_n', tile: [0.8, 0.8], bump: 1.1, rough: 1, own: [0.54, 0.46, 0.37] },
+  lvt: { map: 'lvt', normal: 'lvt_n', tile: [2.4, 2.4], bump: 0.4, rough: 0.36, own: [0.192, 0.15, 0.114] },
+  carpet: { map: 'carpet', normal: 'carpet_n', tile: [0.8, 0.8], bump: 0.5, rough: 1, own: [0.49, 0.435, 0.365] },
   brick: { map: 'brick', normal: 'brick_n', tile: [1.8, 1.8], bump: 1, rough: 0.92, own: [0.4, 0.12, 0.08] },
   roof: { map: 'slate', normal: 'slate_n', tile: [1.8, 1.9], bump: 1, rough: 0.7, own: [0.07, 0.075, 0.09] },
   plaster: { normal: 'plaster_n', tile: [0.7, 0.7], bump: 0.35, rough: 0.88 },
   tiles: { map: 'tiles', normal: 'tiles_n', tile: [1.2, 1.2], bump: 0.35, rough: 0.09, own: [0.85, 0.84, 0.81] },
-  quartz: { map: 'carpet', tile: [0.5, 0.5], rough: 0.24, own: [0.72, 0.66, 0.58] },
+  quartz: { map: 'worktop', tile: [0.6, 0.6], rough: 0.3, own: [0.64, 0.6, 0.54] },
   grass: { map: 'grass', normal: 'grass_n', tile: [1.3, 1.3], bump: 0.8, rough: 1, own: [0.08, 0.13, 0.03] },
-  gravel: { map: 'gravel', normal: 'gravel_n', tile: [0.95, 0.95], bump: 1, rough: 0.85, own: [0.29, 0.21, 0.13] },
+  gravel: { map: 'gravel', normal: 'gravel_n', tile: [0.72, 0.72], bump: 1, rough: 0.85, own: [0.29, 0.21, 0.13] },
   paving: { map: 'slabs', normal: 'slabs_n', tile: [1.26, 1.26], bump: 0.8, rough: 0.85, own: [0.58, 0.54, 0.45] },
   bark: { map: 'bark', normal: 'bark_n', tile: [1.2, 1.2], bump: 1, rough: 1, own: [0.07, 0.038, 0.022] },
   tarmac: { map: 'tarmac', normal: 'tarmac_n', tile: [1.6, 1.6], bump: 0.7, rough: 0.92, own: [0.1, 0.1, 0.105] },
@@ -54,8 +55,8 @@ const DEFS: Record<Surface, Def> = {
   sleeper: { map: 'sleeper', normal: 'sleeper_n', tile: [1.1, 0.275], bump: 1, rough: 0.95, own: [0.13, 0.1, 0.075] },
   stripes: { rough: 0.92, tile: [0.18, 0.18], normal: 'linen_n', bump: 0.6 },
   ticking: { rough: 0.92, tile: [0.1, 0.1], normal: 'linen_n', bump: 0.6 },
-  jute: { map: 'jute', normal: 'jute_n', tile: [0.36, 0.36], bump: 1.2, rough: 1, own: [0.42, 0.24, 0.11] },
-  wicker: { map: 'wicker', normal: 'wicker_n', tile: [0.3, 0.3], bump: 1.4, rough: 0.8 },
+  jute: { map: 'jute', normal: 'jute_n', tile: [0.24, 0.24], bump: 0.9, rough: 1, own: [0.29, 0.2, 0.14] },
+  wicker: { map: 'wicker', normal: 'wicker_n', tile: [0.3, 0.3], bump: 2.2, rough: 0.85 },
 };
 
 let maxAniso = 8, limit = 4096;
@@ -155,11 +156,25 @@ export function mat(color: string, opts: { opacity?: number; rough?: number; met
   }
   if (opts.double) p.side = THREE.DoubleSide;
   if (kind === 'velvet') {
-    m = new THREE.MeshPhysicalMaterial({ ...p, sheen: 1, sheenRoughness: 0.38, sheenColor: albedo.clone().lerp(new THREE.Color('#ffffff'), 0.12).multiplyScalar(1.1) });
+    m = new THREE.MeshPhysicalMaterial({ ...p, sheen: 1, sheenRoughness: 0.38, sheenColor: albedo.clone().lerp(new THREE.Color(1, 1, 1).multiplyScalar((albedo.r + albedo.g + albedo.b) / 3), 0.35).multiplyScalar(0.75) });
   } else m = new THREE.MeshStandardMaterial(p);
   m.userData.albedo = albedo;
   patchMaterial(m);
   mats.set(key, m);
+  return m;
+}
+
+/** A material with a picture drawn on a canvas: soles, printed cloth, fir twigs. */
+export function drawn(key: string, W: number, H: number, paint: (g: CanvasRenderingContext2D, W: number, H: number) => void, o: { rough?: number; cut?: number; double?: boolean } = {}): THREE.MeshStandardMaterial {
+  const hit = mats.get('drawn' + key);
+  if (hit) return hit;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d')!; paint(g, W, H);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso;
+  const m = new THREE.MeshStandardMaterial({ map: t, roughness: o.rough ?? 0.8, alphaTest: o.cut ?? 0, side: o.cut || o.double ? THREE.DoubleSide : THREE.FrontSide });
+  m.userData.albedo = new THREE.Color(0.2, 0.2, 0.2);
+  patchMaterial(m);
+  mats.set('drawn' + key, m);
   return m;
 }
 
@@ -174,7 +189,7 @@ export function shadeMat(color: string): THREE.MeshStandardMaterial {
   shades.push(m);
   return m;
 }
-const SHADE_GLOW = 1.7;
+const SHADE_GLOW = 2.4;
 const glasses: THREE.MeshStandardMaterial[] = [];
 /** Window glass: clear by day; at night it turns dark and mirrors the room. */
 export function glassMat(): THREE.MeshStandardMaterial {

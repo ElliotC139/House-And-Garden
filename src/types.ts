@@ -21,7 +21,9 @@ export interface Opening {
   /** For doors: which end the hinges are at ('from' is the default). */
   hinge?: 'from' | 'to';
   /** Something hung on the room side of the door. */
-  decor?: 'shoes' | 'coats' | 'robes' | 'bag';
+  decor?: 'shoes' | 'coats' | 'robes' | 'bag' | 'towels';
+  /** For doors: a cupboard door, shut unless you're at it. */
+  cupboard?: boolean;
   /** Windows: height of a cross rail with a fixed pane below it. */
   transom?: number;
 }
@@ -45,6 +47,8 @@ export interface Room {
   level: number;
   rects: Rect[];
   finish: Finish;
+  /** Planks run side to side instead of front to back. */
+  turn?: boolean;
   /** Size text as printed on the plan, e.g. "3.02 × 1.85 m". Defaults to the first rect. */
   dims?: string;
 }
@@ -156,6 +160,8 @@ export interface HouseDef {
   /** Holes in upper floors for the stairs. */
   holes: { level: number; rect: Rect }[];
   balustrades: Balustrade[];
+  /** Smooth sloping ceilings under a stair: x from/to, and a line of [z, height] points. */
+  soffits?: { level: number; x: [number, number]; line: [z: number, y: number][] }[];
   blocks: Block[];
   /** Where "Go upstairs / downstairs" puts you: [x, z, yawDeg]. */
   stairSpots: { bottom: [number, number, number]; top: [number, number, number] };
