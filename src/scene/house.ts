@@ -359,8 +359,6 @@ export function buildHouse(def: HouseDef): HouseScene {
   // ---------- fixtures and fittings ----------
   // blinds, curtains and shades let light through, so they're kept apart for the light baker
   const sheer = def.levels.map((_, i) => { const g = new THREE.Group(); g.userData.fittingLevel = i; fittings.add(g); return g; });
-  // the steel behind the hob, on its own so that tiles can take its place
-  const steel = def.levels.map((_, i) => { const g = new THREE.Group(); g.userData.fittingLevel = i; g.userData.steel = true; fittings.add(g); return g; });
   const shining = def.levels.map((_, i) => { const g = new THREE.Group(); g.userData.fittingLevel = i; fittings.add(g); return g; });
   const fit = def.levels.map((_, i) => { const g = new THREE.Group(); g.userData.fittingLevel = i; fittings.add(g); return g; });
   for (const f of def.fittings) {
@@ -371,7 +369,7 @@ export function buildHouse(def: HouseDef): HouseScene {
     if (f.type === 'pendant') lamps.push({ x: f.x, y: y + 0.13, z: f.z, kind: 'pendant' });
     if (f.type === 'ceilinglight') lamps.push({ x: f.x, y: y - 0.02, z: f.z, kind: 'flush' });
     if (f.type === 'tiles') g.updateMatrixWorld(true), g.traverse((o) => (o as THREE.Mesh).isMesh && worldUV(o as THREE.Mesh));
-    (['pendant', 'ceilinglight'].includes(f.type) ? shining : f.type === 'splashback' ? steel : ['curtains', 'romanblind', 'venetian'].includes(f.type) ? sheer : fit)[f.level].add(g);
+    (['pendant', 'ceilinglight'].includes(f.type) ? shining : ['curtains', 'romanblind', 'venetian'].includes(f.type) ? sheer : fit)[f.level].add(g);
     // a plain box to bump into
     const tall = f.elev ?? g.userData.elev ?? 0;
     if (tall < 1.2 && !['tiles', 'socket', 'splashback', 'curtains', 'romanblind', 'venetian'].includes(f.type)) {
@@ -437,7 +435,7 @@ export function buildHouse(def: HouseDef): HouseScene {
     d.leaf.add(...m);
   }
   const logic = new Set([...walkables, ...obstacles]);
-  for (const g of [...levels, roof, garden, neighbours, ...fit, ...steel, ...sheer, ...shining]) {
+  for (const g of [...levels, roof, garden, neighbours, ...fit, ...sheer, ...shining]) {
     const merged = mergeMeshes(g, (m) => moving.has(m) || !!m.userData.proxy || isIn(m, doors));
     const drop: THREE.Object3D[] = [];
     g.traverse((o) => {

@@ -32,6 +32,8 @@ const U = {
   giRooms: { value: Array.from({ length: ROOMS }, () => new THREE.Vector4()) },
   giStorey: { value: new THREE.Vector4(0, 2.4, 2.65, 5.05) },
   giUp: { value: 0 },
+  /** For each live lamp: one bit per room rectangle its light can get into. */
+  giLampR: { value: new Int32Array(LAMPS).fill(-1) },
   giLo: { value: new THREE.Vector3(-0.2, -0.05, -0.285) },
   giHi: { value: new THREE.Vector3(4.18, 5.12, 8.135) },
 };
@@ -41,19 +43,23 @@ THREE.ShaderChunk.lights_physical_pars_fragment = /* glsl */ `
 uniform highp sampler3D giA; uniform mediump sampler3D giB; uniform vec3 giSize, giLo, giHi; uniform float giOn, giOut, giRef; uniform vec4 giRooms[${ROOMS}]; uniform vec4 giStorey; uniform int giUp; uniform vec2 giGain;
 const vec3 GI_MIN = vec3(${GRID_MIN.toArray().map((v) => v.toFixed(3)).join(',')});
 bool giInside(vec3 p) { return giOn > .5 && all(greaterThan(p, giLo)) && all(lessThan(p, giHi)); }
-/** Light arriving at p on a surface facing n; amb gets the average from all round. */
-vec3 giLight(vec3 p, vec3 n, out vec3 amb) {
-  // Keep the sample inside its own room: in a corner, the grid would otherwise blend in the light next door.
-  vec3 q = p - n * .05;
+/** Which room this piece of surface belongs to, or -1 (a doorway, the stair well, outside). */
+int giRoom = -1;
+void giFindRoom(vec3 q) {
   bool up = q.y > giStorey.z - .05;
   int from = up ? giUp : 0, to = up ? ${ROOMS} : giUp;
   for (int i = from; i < to; i ++) {
     vec4 r = giRooms[i];
-    if (q.x > r.x - .012 && q.z > r.y - .012 && q.x < r.z + .012 && q.z < r.w + .012) {
-      p.xz = clamp(p.xz, r.xy + .1, max(r.zw - .1, r.xy + .1));
-      p.y = clamp(p.y, (up ? giStorey.z : giStorey.x) + .08, (up ? giStorey.w : giStorey.y) - .1);
-      break;
-    }
+    if (q.x > r.x - .012 && q.z > r.y - .012 && q.x < r.z + .012 && q.z < r.w + .012) { giRoom = i; return; }
+  }
+}
+/** Light arriving at p on a surface facing n; amb gets the average from all round. */
+vec3 giLight(vec3 p, vec3 n, out vec3 amb) {
+  // Keep the sample inside its own room: in a corner, the grid would otherwise blend in the light next door.
+  if (giRoom >= 0) {
+    vec4 r = giRooms[giRoom]; bool up = giRoom >= giUp;
+    p.xz = clamp(p.xz, r.xy + .1, max(r.zw - .1, r.xy + .1));
+    p.y = clamp(p.y, (up ? giStorey.z : giStorey.x) + .08, (up ? giStorey.w : giStorey.y) - .1);
   }
   vec3 uv = ((p - GI_MIN) / ${GRID_STEP.toFixed(3)} + .5) / giSize;
   amb = texture(giA, uv).rgb;
@@ -68,7 +74,7 @@ vec3 giLight(vec3 p, vec3 n, out vec3 amb) {
   return amb * max(k, .12);
 }
 #if NUM_POINT_LIGHTS > 0
-uniform vec4 giLampA[NUM_POINT_LIGHTS]; uniform vec4 giLampB[NUM_POINT_LIGHTS];
+uniform vec4 giLampA[NUM_POINT_LIGHTS]; uniform vec4 giLampB[NUM_POINT_LIGHTS]; uniform int giLampR[NUM_POINT_LIGHTS];
 /** Shapes a live lamp: nothing outside the rooms it reaches; a drum shade throws bright cones up and down. */
 void giLamp(vec4 a, vec4 b, vec3 p, inout IncidentLight l) {
   l.visible = l.visible && p.x > a.x && p.z > a.y && p.x < a.z && p.z < a.w && p.y > b.x && p.y < b.y;
@@ -95,7 +101,7 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
 {
   const C = THREE.ShaderChunk, from = C.lights_fragment_begin, info = 'getPointLightInfo( pointLight, geometryPosition, directLight );';
   const k = from.indexOf(info), re = 'RE_Direct( directLight', j = from.indexOf(re, k);
-  C.lights_fragment_begin = 'vec3 giWp = ( vec4( - vViewPosition, 0. ) * viewMatrix ).xyz + cameraPosition;\n' + from.slice(0, k) + info + '\nif ( giLampB[ i ].z > .5 && distance( pointLight.position, geometryPosition ) < .19 ) directLight.visible = false; // not its own shade\ngiLamp( giLampA[ i ], giLampB[ i ], giWp, directLight );\n' + from.slice(k + info.length, j) + 'if ( directLight.visible ) ' + from.slice(j);
+  C.lights_fragment_begin = 'vec3 giWp = ( vec4( - vViewPosition, 0. ) * viewMatrix ).xyz + cameraPosition;\nif ( giOn > .5 ) giFindRoom( giWp + inverseTransformDirection( nonPerturbedNormal, viewMatrix ) * .05 );\n' + from.slice(0, k) + info + '\nif ( giLampB[ i ].z > .5 && distance( pointLight.position, geometryPosition ) < .19 ) directLight.visible = false; // not its own shade\nif ( giRoom >= 0 && ( ( giLampR[ i ] >> giRoom ) & 1 ) == 0 ) directLight.visible = false; // no way in from there\ngiLamp( giLampA[ i ], giLampB[ i ], giWp, directLight );\n' + from.slice(k + info.length, j) + 'if ( directLight.visible ) ' + from.slice(j);
   // Lamp shadows that are crisp where things touch and soften with distance, as from a real lampshade.
   // (shadowRadius carries the size of the lamp in metres.)
   const sp = C.shadowmap_pars_fragment, a = sp.indexOf('float getPointShadow('), b = sp.lastIndexOf('#endif');

@@ -438,10 +438,34 @@ export class Viewer {
       l.intensity = u ? 1 : 0;
       if (u) { l.position.copy(u.p); l.color.copy(u.c); l.shadow.radius = u.size; A.copy(u.a); B.copy(u.b); l.shadow.needsUpdate = true; }
       else { A.set(0, 0, 0, 0); B.set(0, 0, 0, 0); }
+      light.giLampR.value[i] = u ? this.reaches(u.p, u.b.x < 0 && u.b.y > 5 ? -1 : u.level) : 0;
     }
     for (const l of this.pool) l.visible = true;
     this.renderer.shadowMap.needsUpdate = true;
     this.dirty = true;
+  }
+  private reachable = new Map<string, number>();
+  /** Which rooms light from p can get into, through the doorways: one bit per rectangle in giRooms. */
+  private reaches(p: THREE.Vector3, level: number) {
+    if (level < 0) return -1; // up and down the stairs
+    const key = `${p.x.toFixed(2)},${p.z.toFixed(2)},${level}`, had = this.reachable.get(key);
+    if (had !== undefined) return had;
+    const walls = this.def.walls.filter((w) => w.level === level && !w.base), up = light.giUp.value;
+    const blocked = (x: number, z: number) => walls.some((w) => {
+      const along = Math.abs(w.a[1] - w.b[1]) < 1e-6; // runs in x
+      const at = along ? w.a[1] : w.a[0], from = along ? p.z : p.x, to = along ? z : x;
+      if ((from - at) * (to - at) >= 0) return false;
+      const k = (at - from) / (to - from), hit = along ? p.x + (x - p.x) * k : p.z + (z - p.z) * k;
+      const [lo, hi] = along ? [w.a[0], w.b[0]].sort((m, n) => m - n) : [w.a[1], w.b[1]].sort((m, n) => m - n);
+      return hit > lo && hit < hi && !(w.openings ?? []).some((o) => hit > o.from - 0.06 && hit < o.to + 0.06);
+    });
+    let bits = 0;
+    light.giRooms.value.forEach((r, i) => {
+      if (r.x > 900 || (i >= up ? 1 : 0) !== level) return;
+      for (let a = 0; a <= 16; a++) for (let b = 0; b <= 16; b++) if (!blocked(r.x + (r.z - r.x) * (0.01 + a * 0.06125), r.y + (r.w - r.y) * (0.01 + b * 0.06125))) { bits |= 1 << i; return; }
+    });
+    this.reachable.set(key, bits);
+    return bits;
   }
   /** Something moved near p (or anywhere): redraw the shadows of the lamps that could see it. */
   private redrawShadows(p?: THREE.Vector3) {
@@ -537,9 +561,6 @@ export class Viewer {
       // Indoors you can't see the furniture on the other floor, except up or down the stair well.
       if (g.visible && it && this.mode === 'walk' && this.zone !== 'both' && it.level !== this.zone && !/^print/.test(it.type)) g.visible = false;
     }
-    // Tiles over the hob take the place of the steel splashback.
-    const tiled = [...this.itemGroups].some(([id, g]) => { const it = s.items.get(id); return g.visible && it?.type === 'crackletiles' && it.level === 0 && it.x < 0.1 && Math.abs(it.z - 1.5) < it.w / 2; });
-    for (const f of this.house.fittings.children) if (f.userData.steel && tiled) f.visible = false;
     if (this.mode === 'walk') for (const f of this.house.fittings.children) if (this.zone === 0 && f.userData.fittingLevel === 1) f.visible = false;
     this.updateSelection();
     this.placeLamps(true);
@@ -967,15 +988,38 @@ export class Viewer {
   private drew = false;
   private slow = 0;
   private frames = 0;
-  /** If the picture can't keep up while things are moving, draw it at a lower resolution until it can. */
-  private pace(gap: number) {
-    if (!this.drew || gap > 400 || document.hidden) { this.frames = 0; return; }
-    this.slow = this.frames ? this.slow * 0.93 + gap * 0.07 : gap;
-    const now = this.renderer.getPixelRatio();
-    if (++this.frames < 45 || this.slow < 42 || now <= 0.75) return;
-    this.renderer.setPixelRatio(Math.max(0.75, now * 0.8));
-    this.composer.setPixelRatio(this.renderer.getPixelRatio());
+  /** Sharpness (pixels drawn per screen point) while things move, and the most this device has kept up with. */
+  private moving = 0;
+  private most = 2;
+  private idle = 0;
+  private run = 0;
+  private settling = false;
+  private sharpness(v: number) {
+    if (Math.abs(this.renderer.getPixelRatio() - v) < 0.01) return;
+    this.renderer.setPixelRatio(v);
     this.resize();
+  }
+  /** While things move, draw only as sharply as the device can keep up with; once they stop, draw one full-sharpness picture. */
+  private pace(gap: number) {
+    const full = Math.min(devicePixelRatio, 2), least = Math.min(full, 1);
+    if (!this.moving) this.moving = this.renderer.getPixelRatio();
+    if (!this.drew || this.settling) {
+      this.frames = this.run = 0;
+      if (this.settling) { this.settling = false; return; } // that was the full-sharpness one
+      const before = this.idle; this.idle += gap;
+      if (before <= 160 && this.idle > 160 && this.renderer.getPixelRatio() < full - 0.01) { this.settling = true; this.most = Math.min(full, this.most * 1.15); this.sharpness(full); }
+      return;
+    }
+    this.idle = 0;
+    // Moving again (one frame on its own, such as a tap, stays sharp).
+    if (++this.run === 2) { this.sharpness(this.moving); return; }
+    if (gap > 400 || document.hidden) { this.frames = 0; return; }
+    this.slow = this.frames ? this.slow * 0.93 + gap * 0.07 : gap;
+    if (++this.frames < 30) return;
+    if (this.slow > 42 && this.moving > least) { this.most = this.moving * 0.95; this.moving = Math.max(least, this.moving * 0.85); }
+    else if (this.slow < 22 && this.frames > 120 && this.moving * 1.12 < Math.min(full, this.most)) this.moving *= 1.12;
+    else return;
+    this.sharpness(this.moving);
     this.frames = 0;
   }
 
