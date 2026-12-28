@@ -557,6 +557,13 @@ export const hob: Build = (g, w, d, h, c) => {
 export const hood: Build = (g, w, d, h, c) => { const m = mat(c, { kind: 'paint' }); g.box(0, 0.03, -0.01, w - 0.002, h - 0.03, d - 0.02, m); front(g, 0, 0.032, d / 2 - 0.01, w, h - 0.034, c); bow(g, [0, 0.085, d / 2], 0.16, false); g.box(0, 0, 0, w - 0.01, 0.03, d - 0.005, brushed(), 0.002); for (const s of [-1, 1]) g.cyl(s * w * 0.28, -0.001, d * 0.22, 0.028, 0.028, 0.002, glowMat('#ffdcae', 4), 24); };
 export const wallunit: Build = (g, w, d, h, c) => { const m = mat(c, { kind: 'paint' }), n = w > 0.65 ? 2 : 1, dw = w / n; g.box(0, 0, -0.01, w - 0.002, h, d - 0.02, m); for (let i = 0; i < n; i++) { const x = -w / 2 + dw * (i + 0.5); front(g, x, 0.001, d / 2 - 0.01, dw, h, c); bow(g, [x + (n === 1 ? -1 : i ? 1 : -1) * (dw / 2 - 0.05), 0.15, d / 2], 0.16, true); } };
 export const tall: Build = (g, w, d, h, c) => { const m = mat(c, { kind: 'paint' }), y = 0.72; g.box(0, 0, -0.03, w, PLINTH, d - 0.1, m); g.box(0, PLINTH, -0.01, w - 0.002, h - PLINTH, d - 0.03, m); front(g, 0, PLINTH + 0.002, d / 2 - 0.014, w, y - PLINTH, c); front(g, 0, y, d / 2 - 0.014, w, h - y, c); bow(g, [w / 2 - 0.045, y + 0.12, d / 2 - 0.005], 0.16, true); bow(g, [w / 2 - 0.045, y - 0.12, d / 2 - 0.005], 0.16, true); };
+/** Crackle-glazed 75 × 150 mm wall tiles in brick bond, cut to the size of the panel. Courses start at the bottom edge. */
+export const crackletiles: Build = (g, w, d, h) => {
+  const t = Math.max(0.0105, Math.min(d, 0.02)), geo = new THREE.BoxGeometry(w, h, t), p = geo.getAttribute('position'), n = geo.getAttribute('normal'), uv = geo.getAttribute('uv');
+  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) + w / 2 + (Math.abs(n.getX(i)) > 0.5 ? p.getZ(i) : 0), Math.abs(n.getY(i)) > 0.5 ? 0.04 + p.getZ(i) : p.getY(i) + h / 2);
+  g.geo(geo, mat('#1c4a37', { kind: 'crackle' }), 0, h / 2, -d / 2 + t / 2);
+};
+export const upstand: Build = (g, w, d, h) => { g.box(0, 0, 0, w, h, d, worktop(), 0.002); };
 export const splashback: Build = (g, w, d, h) => { g.box(0, 0, 0, w, h, Math.max(0.004, d), mat('#c3c5c6', { kind: 'chrome', rough: 0.3 }), 0.001); };
 /** Sink run: stainless bowl set into the worktop, drainer grooves and a tall chrome mixer. */
 export const sink: Build = (g, w, d, h, c) => {

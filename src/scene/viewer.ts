@@ -537,6 +537,9 @@ export class Viewer {
       // Indoors you can't see the furniture on the other floor, except up or down the stair well.
       if (g.visible && it && this.mode === 'walk' && this.zone !== 'both' && it.level !== this.zone && !/^print/.test(it.type)) g.visible = false;
     }
+    // Tiles over the hob take the place of the steel splashback.
+    const tiled = [...this.itemGroups].some(([id, g]) => { const it = s.items.get(id); return g.visible && it?.type === 'crackletiles' && it.level === 0 && it.x < 0.1 && Math.abs(it.z - 1.5) < it.w / 2; });
+    for (const f of this.house.fittings.children) if (f.userData.steel && tiled) f.visible = false;
     if (this.mode === 'walk') for (const f of this.house.fittings.children) if (this.zone === 0 && f.userData.fittingLevel === 1) f.visible = false;
     this.updateSelection();
     this.placeLamps(true);

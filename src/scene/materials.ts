@@ -7,7 +7,7 @@ import { patchMaterial } from './light';
 
 /** What a surface is made of; decides texture, sheen and shininess. */
 export type Surface =
-  | 'plain' | 'bedlinen' | 'wood' | 'rustic' | 'velvet' | 'fabric' | 'terry' | 'paint' | 'gloss' | 'metal' | 'chrome' | 'plastic' | 'ceramic' | 'leather'
+  | 'plain' | 'crackle' | 'bedlinen' | 'wood' | 'rustic' | 'velvet' | 'fabric' | 'terry' | 'paint' | 'gloss' | 'metal' | 'chrome' | 'plastic' | 'ceramic' | 'leather'
   | 'lvt' | 'carpet' | 'brick' | 'roof' | 'plaster' | 'tiles' | 'quartz' | 'grass' | 'gravel' | 'paving' | 'bark' | 'tarmac' | 'fence' | 'shed'
   | 'sleeper' | 'stripes' | 'ticking' | 'jute' | 'wicker';
 
@@ -29,6 +29,7 @@ const DEFS: Record<Surface, Def> = {
   rustic: { map: 'rustic', normal: 'rustic_n', tile: [1.1, 1.1], bump: 0.7, rough: 0.6 },
   velvet: { map: 'velvet', normal: 'velvet_n', tile: [0.7, 0.7], bump: 0.35, rough: 0.78 },
   fabric: { map: 'linen', normal: 'linen_n', tile: [0.45, 0.45], bump: 0.6, rough: 0.92 },
+  crackle: { map: 'crackle', normal: 'crackle_n', tile: [1.224, 0.624], bump: 0.6, rough: 0.13, own: [0.012, 0.062, 0.036] },
   bedlinen: { normal: 'crumple_n', tile: [1.15, 1.15], bump: 0.5, rough: 0.92 },
   terry: { map: 'terry', normal: 'terry_n', tile: [0.22, 0.22], bump: 0.5, rough: 1 },
   paint: { rough: 0.42 },

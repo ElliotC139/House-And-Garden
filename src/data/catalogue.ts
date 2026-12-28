@@ -353,6 +353,8 @@ export const catalogue: CatalogueEntry[] = [
   { key: 'dressingset', label: 'Mirror and scent tray', cat: 'Bedroom', w: 0.55, d: 0.4, h: 0.32, color: '#6b4648', build: M.dressingset },
   { key: 'linencupboard', label: 'Linen shelves', cat: 'Bedroom', w: 1.0, d: 0.6, h: 1.5, color: '#b58f66', build: M.linencupboard },
   { key: 'ironingboard', label: 'Ironing board', cat: 'Other', w: 0.34, d: 0.14, h: 1.35, color: '#5b7389', build: M.ironingboard },
+  { key: 'crackletiles', label: 'Bottle green crackle tiles', cat: 'Kitchen', w: 1.0, d: 0.0105, h: 0.42, elev: 1.0, color: '#1c4a37', build: M.crackletiles },
+  { key: 'upstand', label: 'Worktop upstand', cat: 'Kitchen', w: 1.0, d: 0.018, h: 0.09, elev: 0.91, color: '#e4ded5', build: M.upstand },
   { key: 'thermostat', label: 'Heating control', cat: 'Other', w: 0.17, d: 0.025, h: 0.095, elev: 1.5, color: '#ffffff', build: M.thermostat },
   { key: 'handbasin', label: 'Wall-hung basin', cat: 'Bathroom', w: 0.46, d: 0.38, h: 0.85, color: '#ffffff', surface: 'ceramic', build: M.handbasin },
   { key: 'socket', label: 'Socket or switch', cat: 'Other', w: 0.146, d: 0.01, h: 0.086, elev: 0.4, color: '#ffffff', build: M.socket },

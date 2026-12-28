@@ -117,6 +117,12 @@ const fittings: Fitting[] = [
   { type: 'hood', name: 'Extractor', level: 0, x: 0.165, z: 1.5, rot: 270, w: 0.6, d: 0.33, h: 0.5, elev: 1.67, color: UNIT },
   { type: 'wallunit', name: 'Wall units', level: 0, x: 0.165, z: 2.3, rot: 270, w: 1.0, d: 0.33, h: 0.72, elev: 1.45, color: UNIT },
   { type: 'splashback', name: 'Splashback', level: 0, x: 0.005, z: 1.5, rot: 270, w: 0.6, d: 0.008, h: 0.76, elev: 0.91, color: '#c7cbce' },
+  // the upstand carried round the corners the units don't cover
+  { type: 'upstand', level: 0, x: 0.009, z: 0.3, rot: 270, w: 0.6, d: 0.018, h: 0.09, elev: 0.91 },
+  { type: 'upstand', level: 0, x: 0.009, z: 2.62, rot: 270, w: 0.4, d: 0.018, h: 0.09, elev: 0.91 },
+  { type: 'upstand', level: 0, x: 0.174, z: 2.811, rot: 180, w: 0.348, d: 0.018, h: 0.09, elev: 0.91 },
+  { type: 'upstand', level: 0, x: 0.339, z: 2.91, rot: 270, w: 0.2, d: 0.018, h: 0.09, elev: 0.91 },
+  { type: 'upstand', level: 0, x: 1.841, z: 0.3, rot: 90, w: 0.6, d: 0.018, h: 0.09, elev: 0.91 },
   { type: 'panrail', name: 'Hanging pan rack', level: 0, x: 0.86, z: 2.72, rot: 180, w: 0.62, d: 0.1, h: 0.9, elev: 1.5, color: '#1b1b1b' },
   { type: 'venetian', name: 'Venetian blind', level: 0, x: 1.105, z: -0.03, w: 0.8, d: 0.05, h: 1.0, elev: 1.08, color: '#f4f2ee' },
   // Downstairs WC: toilet under the window, little basin in the corner opposite, panel radiator beside it with the towel shelf over
