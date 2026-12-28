@@ -215,6 +215,7 @@ export function cleanLayer(raw: unknown): Layer | null {
     kind: r.kind === 'idea' ? 'idea' : 'existing',
     order: num(r.order, 0),
     created: num(r.created, 0),
+    ...(typeof r.swap === 'string' && /^[a-z0-9-]{1,40}$/.test(r.swap) ? { swap: r.swap } : {}),
   };
 }
 
@@ -262,6 +263,7 @@ export class Store {
     return () => this.listeners.delete(fn);
   }
   private emit(c: Change) {
+    if (c.kind === 'layers') this.settleSwaps();
     for (const fn of this.listeners) fn(c);
   }
 
@@ -307,7 +309,24 @@ export class Store {
   setHidden(id: string, hidden: boolean) {
     this.prefs.hidden = this.prefs.hidden.filter((x) => x !== id);
     if (hidden) this.prefs.hidden.push(id);
+    // One of a set: showing this one puts the others away, and putting it away brings another back.
+    const swap = this.layers.get(id)?.swap;
+    if (swap) {
+      const others = this.sortedLayers().filter((l) => l.swap === swap && l.id !== id).map((l) => l.id), show = hidden ? others.at(-1) : undefined;
+      this.prefs.hidden = this.prefs.hidden.filter((x) => !others.includes(x)).concat(others.filter((x) => x !== show));
+    }
     this.savePrefs();
+  }
+  /** Makes sure exactly one layer of each set shows; the newest version unless one has been picked. */
+  private settleSwaps() {
+    const sets = new Map<string, string[]>();
+    for (const l of this.sortedLayers()) if (l.swap) sets.set(l.swap, [...(sets.get(l.swap) ?? []), l.id]);
+    for (const ids of sets.values()) {
+      const on = ids.filter((id) => !this.isHidden(id));
+      if (on.length === 1) continue;
+      const keep = (on.length ? on : ids).at(-1);
+      this.prefs.hidden = this.prefs.hidden.filter((x) => !ids.includes(x)).concat(ids.filter((x) => x !== keep));
+    }
   }
 
   sortedLayers() {

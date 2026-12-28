@@ -356,6 +356,8 @@ export const catalogue: CatalogueEntry[] = [
   { key: 'crackletiles', label: 'Bottle green crackle tiles', cat: 'Kitchen', w: 1.0, d: 0.0105, h: 0.42, elev: 1.0, color: '#1c4a37', build: M.crackletiles },
   { key: 'upstand', label: 'Worktop upstand', cat: 'Kitchen', w: 1.0, d: 0.018, h: 0.09, elev: 0.91, color: '#e4ded5', build: M.upstand },
   { key: 'lshelves', label: 'L-shaped wall shelves (pair)', cat: 'Kitchen', w: 0.33, d: 0.6, h: 0.38, elev: 1.52, color: '#3a2417', surface: 'wood', build: M.lshelves },
+  { key: 'woodshelf', label: 'Dark wood wall shelf', cat: 'Living', w: 0.8, d: 0.2, h: 0.032, elev: 1.5, color: '#3a2417', surface: 'wood', build: M.woodshelf },
+  { key: 'blankposter', label: 'Framed poster (blank)', cat: 'Living', w: 0.5, d: 0.025, h: 0.7, elev: 1.38, color: '#151515', build: M.blankposter },
   { key: 'thermostat', label: 'Heating control', cat: 'Other', w: 0.17, d: 0.025, h: 0.095, elev: 1.5, color: '#ffffff', build: M.thermostat },
   { key: 'handbasin', label: 'Wall-hung basin', cat: 'Bathroom', w: 0.46, d: 0.38, h: 0.85, color: '#ffffff', surface: 'ceramic', build: M.handbasin },
   { key: 'socket', label: 'Socket or switch', cat: 'Other', w: 0.146, d: 0.01, h: 0.086, elev: 0.4, color: '#ffffff', build: M.socket },

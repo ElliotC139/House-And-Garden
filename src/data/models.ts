@@ -572,6 +572,21 @@ export const splashback: Build = (g, w, d, h) => {
   }, { rough: 0.3 });
   m.metalness = 0.72; const t = Math.max(0.004, d), geo = new THREE.BoxGeometry(w, h, t), p = geo.getAttribute('position'), uv = geo.getAttribute('uv'); for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 0.7 + 0.5, p.getY(i) / 0.8 + 0.5); g.geo(geo, m, 0, h / 2, 0);
 };
+/** One chunky wood wall shelf on slim black brackets. */
+export const woodshelf: Build = (g, w, d, h, c) => {
+  const b = g.box(0, 0, 0, w, h, d, mat(c, { kind: 'wood', rough: 0.5 }), 0.003), p = b.geometry.getAttribute('position'), uv = b.geometry.getAttribute('uv'), n = b.geometry.getAttribute('normal'), bk = black();
+  for (let i = 0; i < p.count; i++) uv.setXY(i, Math.abs(n.getY(i)) > 0.5 ? p.getZ(i) : p.getY(i) + 0.4, p.getX(i));
+  const k = w > 1.2 ? 3 : 2;
+  for (let i = 0; i < k; i++) { const x = (w - 0.2) * (i / (k - 1) - 0.5); g.box(x, -0.09, -d / 2 + 0.004, 0.022, 0.09, 0.006, bk, 0.001); g.box(x, -0.006, -d / 2 + d * 0.38, 0.022, 0.006, d * 0.76, bk, 0.001); }
+};
+/** A framed poster waiting for its picture: black frame, white mount, plain paper. */
+export const blankposter: Build = (g, w, d, h, c) => {
+  const f = 0.018, m = mat(c, { rough: 0.45 });
+  for (const s of [-1, 1]) { g.box(s * (w / 2 - f / 2), 0, 0, f, h, d, m, 0.002); g.box(0, s > 0 ? h - f : 0, 0, w - 2 * f, f, d, m, 0.002); }
+  g.box(0, f, -d * 0.2, w - 2 * f, h - 2 * f, d * 0.3, mat('#f3f1ec', { rough: 0.9 }));
+  const paper = drawn('blankposter', 512, 716, (x, W, H) => { x.fillStyle = '#d9d5cb'; x.fillRect(0, 0, W, H); x.fillStyle = '#a39d90'; x.font = '500 30px sans-serif'; x.textAlign = 'center'; x.fillText('your poster', W / 2, H / 2); }, { rough: 0.9 });
+  const pl = new THREE.PlaneGeometry(w - 0.14, h - 0.14); g.geo(pl, paper, 0, h / 2, -d * 0.05 + 0.001);
+};
 /** Two chunky dark wood shelves turning the corner: one leg along the left wall of the item's right-hand side, one along its back. */
 export const lshelves: Build = (g, w, d, h, c) => {
   const m = mat(c, { kind: 'wood', rough: 0.5 }), t = 0.032, dep = 0.17, bk = black();

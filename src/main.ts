@@ -201,7 +201,7 @@ function renderLayers() {
       .map((l) => {
         const n = counts.get(l.id) ?? 0;
         return `<li data-id="${esc(l.id)}" class="${l.id === active ? 'active' : ''}">
-          <input type="checkbox" data-vis aria-label="Show ${esc(l.name)}" ${store.isHidden(l.id) ? '' : 'checked'}>
+          <input type="${l.swap ? 'radio' : 'checkbox'}" ${l.swap ? `name="swap-${esc(l.swap)}"` : ''} data-vis aria-label="Show ${esc(l.name)}" ${store.isHidden(l.id) ? '' : 'checked'}>
           <span class="name"><span data-label>${esc(l.name)}</span><small><span class="tag ${l.kind}">${l.kind === 'idea' ? 'Idea' : 'We have'}</span> ${n} item${n === 1 ? '' : 's'}${l.id === active ? ' · adding here' : ''}</small></span>
           ${l.id === active ? '' : '<button class="link" data-active>Add here</button>'}
           <button class="icon" data-rename aria-label="Rename ${esc(l.name)}">${ICON_EDIT}</button>
@@ -614,7 +614,7 @@ function renderLayerCounts() {
   requestAnimationFrame(() => {
     countsQueued = false;
     // Avoid re-rendering while someone is renaming a layer.
-    if (!$('#user-layers input:not([type="checkbox"])')) renderLayers();
+    if (!$('#user-layers input:not([data-vis])')) renderLayers();
   });
 }
 

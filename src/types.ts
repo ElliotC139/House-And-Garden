@@ -209,6 +209,8 @@ export interface Layer {
   kind: LayerKind;
   order: number;
   created?: number;
+  /** Layers with the same word here are versions of one another: exactly one of them shows at a time. */
+  swap?: string;
 }
 
 export type ViewMode = 'plan' | 'orbit' | 'walk';
