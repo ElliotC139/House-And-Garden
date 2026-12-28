@@ -29,7 +29,7 @@ const DEFS: Record<Surface, Def> = {
   rustic: { map: 'rustic', normal: 'rustic_n', tile: [1.1, 1.1], bump: 0.7, rough: 0.6 },
   velvet: { map: 'velvet', normal: 'velvet_n', tile: [0.7, 0.7], bump: 0.35, rough: 0.78 },
   fabric: { map: 'linen', normal: 'linen_n', tile: [0.45, 0.45], bump: 0.6, rough: 0.92 },
-  crackle: { map: 'crackle', normal: 'crackle_n', tile: [1.224, 0.624], bump: 0.6, rough: 0.13, own: [0.012, 0.062, 0.036] },
+  crackle: { map: 'crackle', normal: 'crackle_n', tile: [1.224, 0.624], bump: 0.8, rough: 0.045, own: [0.008, 0.045, 0.026] },
   bedlinen: { normal: 'crumple_n', tile: [1.15, 1.15], bump: 0.5, rough: 0.92 },
   terry: { map: 'terry', normal: 'terry_n', tile: [0.22, 0.22], bump: 0.5, rough: 1 },
   paint: { rough: 0.42 },

@@ -172,27 +172,27 @@ def crackle():
     from scipy.spatial import cKDTree
     r = np.random.default_rng(77); W, H = 2048, 1024; px = W / 1.224; tw, th, j = .153 * px, H / 8, .003 * px
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); n = lambda s: (lambda a: a / a.std())(gf(r.standard_normal((H, W)).astype(np.float32), s, mode='wrap'))
-    wob, cloud, fine = n(9), n(34), n(1.0)
+    wob, cloud, fine, swell = n(9), n(34), n(1.0), n(17)
     # the crackle: fine cracks round little plates of glaze, 4 to 9 mm across
     P = r.random((21000, 2)) * [W, H]; P = P[r.random(len(P)) < .5 + .35 * (n(60)[P[:, 1].astype(int), P[:, 0].astype(int)] > 0)]
     drop = {b for a, b in cKDTree(P).query_pairs(7)}; P = P[[i for i in range(len(P)) if i not in drop]]
     Q = np.concatenate([P + [a * W, b * H] for a in (-1, 0, 1) for b in (-1, 0, 1)]); Q = Q[(Q[:, 0] > -60) & (Q[:, 0] < W + 60) & (Q[:, 1] > -60) & (Q[:, 1] < H + 60)]
     d, _ = cKDTree(Q).query(np.stack([(xx + wob * 1.4).ravel(), (yy + cloud * 1.4).ravel()], -1), k=2, workers=4)
     crack = np.clip(1.25 - (d[:, 1] - d[:, 0]).reshape(H, W), 0, 1) * np.clip(.55 + .4 * n(26), .1, 1)
-    out = np.zeros((H, W, 3), np.float32); out[:] = np.array([186, 181, 170]) * (1 + fine * .035)[..., None]; h = fine * .12
+    out = np.zeros((H, W, 3), np.float32); out[:] = np.array([150, 155, 151]) * (1 + fine * .03)[..., None]; h = fine * .12
     for c in range(8):
         for t in range(8):
             x0 = t * tw + (tw / 2 if c % 2 else 0); y0 = c * th; xs = np.arange(int(x0), int(x0 + tw) + 1) % W; ys = np.arange(int(y0), int(y0 + th)); ix = np.ix_(ys, xs)
             lx = (np.arange(len(xs)) + int(x0) - x0)[None]; ly = (np.arange(len(ys)) + int(y0) - y0)[:, None]
             e = np.minimum(np.minimum(lx, tw - lx), np.minimum(ly, th - ly)) - j / 2 + wob[ix] * .55; a = np.clip(e / 1.3 + .5, 0, 1)
             thin = np.exp(-np.clip(e, 0, None) / 4.5)  # glaze runs thin, and paler, over the arris; pools just inside it
-            pool = np.exp(-((e - 17) / 10) ** 2); tone = 1 + r.normal(0, .1); hue = r.normal(0, 1, 3) * [.03, .02, .035]
-            g = np.array([25, 71, 53]) * tone * (1 + hue)
-            col = g * (1 + cloud[ix] * .085 + wob[ix] * .03 - pool * .14)[..., None] + np.array([44, 52, 44]) * thin[..., None]
-            col = col * (1 - crack[ix] * .42)[..., None] + np.array([10, 20, 15]) * crack[ix][..., None] * .4
+            pool = np.exp(-((e - 17) / 10) ** 2); tone = 1 + r.normal(0, .09); hue = r.normal(0, 1, 3) * [.05, .018, .03]
+            g = np.array([7, 56, 43]) * tone * (1 + hue)
+            col = g * (1 + cloud[ix] * .1 + swell[ix] * .06 - pool * .3)[..., None] + np.array([26, 50, 42]) * thin[..., None]
+            col = col * (1 - crack[ix] * .13)[..., None]
             out[ix] = out[ix] * (1 - a[..., None]) + col * a[..., None]
             tilt = (lx / tw - .5) * r.normal(0, 1.2) + (ly / th - .5) * r.normal(0, .9)
-            h[ix] = h[ix] * (1 - a) + (3.2 * (1 - np.exp(-np.clip(e, 0, None) / 6)) + 1.6 + wob[ix] * .16 + cloud[ix] * .75 + tilt - crack[ix] * .16) * a
+            h[ix] = h[ix] * (1 - a) + (3.2 * (1 - np.exp(-np.clip(e, 0, None) / 6)) + 1.6 + wob[ix] * .1 + swell[ix] * .62 + cloud[ix] * 1.5 + tilt * 1.5 - crack[ix] * .05) * a
     save('crackle', out, 90); save('crackle_n', normal(h, .85), 90)
 def plaster():
     r = np.random.default_rng(9); h = noise(1024, 3, 3, r) + .6 * noise(1024, 1.4, 1.4, r) + .8 * fbm(1024, 30, r, 2); save('plaster_n', normal(h, .1), 92)
